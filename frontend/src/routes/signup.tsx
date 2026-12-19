@@ -7,6 +7,7 @@ import {
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { AuthLayout } from "@/components/Common/AuthLayout"
+import { type TranslationKey, useLanguage } from "@/components/LanguageProvider"
 import {
   Form,
   FormControl,
@@ -20,24 +21,23 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 
-const formSchema = z
-  .object({
-    email: z.email({ message: "Invalid email address" }),
-    full_name: z.string().min(1, { message: "Full Name is required" }),
-    password: z
-      .string()
-      .min(1, { message: "Password is required" })
-      .min(8, { message: "Password must be at least 8 characters" }),
-    confirm_password: z
-      .string()
-      .min(1, { message: "Password confirmation is required" }),
-  })
-  .refine((data) => data.password === data.confirm_password, {
-    message: "The passwords don't match",
-    path: ["confirm_password"],
-  })
+const getFormSchema = (t: (key: TranslationKey) => string) =>
+  z
+    .object({
+      email: z.email({ message: t("emailInvalid") }),
+      full_name: z.string().min(1, { message: t("nameRequired") }),
+      password: z
+        .string()
+        .min(1, { message: t("password") })
+        .min(8, { message: t("passwordMinimum") }),
+      confirm_password: z.string().min(1, { message: t("confirmRequired") }),
+    })
+    .refine((data) => data.password === data.confirm_password, {
+      message: t("passwordMismatch"),
+      path: ["confirm_password"],
+    })
 
-type FormData = z.infer<typeof formSchema>
+type FormData = z.infer<ReturnType<typeof getFormSchema>>
 
 export const Route = createFileRoute("/signup")({
   component: SignUp,
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/signup")({
   head: () => ({
     meta: [
       {
-        title: "Sign Up - FastAPI Template",
+        title: "Sign Up - Rooz SEO",
       },
     ],
   }),
@@ -59,6 +59,8 @@ export const Route = createFileRoute("/signup")({
 
 function SignUp() {
   const { signUpMutation } = useAuth()
+  const { t } = useLanguage()
+  const formSchema = getFormSchema(t)
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",
@@ -87,7 +89,7 @@ function SignUp() {
           className="flex flex-col gap-6"
         >
           <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Create an account</h1>
+            <h1 className="text-2xl font-bold">{t("signupTitle")}</h1>
           </div>
 
           <div className="grid gap-4">
@@ -96,7 +98,7 @@ function SignUp() {
               name="full_name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Full Name</FormLabel>
+                  <FormLabel>{t("fullName")}</FormLabel>
                   <FormControl>
                     <Input
                       data-testid="full-name-input"
@@ -115,7 +117,7 @@ function SignUp() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>{t("email")}</FormLabel>
                   <FormControl>
                     <Input
                       data-testid="email-input"
@@ -134,11 +136,11 @@ function SignUp() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password</FormLabel>
+                  <FormLabel>{t("password")}</FormLabel>
                   <FormControl>
                     <PasswordInput
                       data-testid="password-input"
-                      placeholder="Password"
+                      placeholder={t("password")}
                       {...field}
                     />
                   </FormControl>
@@ -152,11 +154,11 @@ function SignUp() {
               name="confirm_password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Confirm Password</FormLabel>
+                  <FormLabel>{t("confirmPassword")}</FormLabel>
                   <FormControl>
                     <PasswordInput
                       data-testid="confirm-password-input"
-                      placeholder="Confirm Password"
+                      placeholder={t("confirmPassword")}
                       {...field}
                     />
                   </FormControl>
@@ -170,14 +172,14 @@ function SignUp() {
               className="w-full"
               loading={signUpMutation.isPending}
             >
-              Sign Up
+              {t("signUp")}
             </LoadingButton>
           </div>
 
           <div className="text-center text-sm">
-            Already have an account?{" "}
+            {t("haveAccount")}{" "}
             <RouterLink to="/login" className="underline underline-offset-4">
-              Log in
+              {t("logIn")}
             </RouterLink>
           </div>
         </form>

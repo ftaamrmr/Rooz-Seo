@@ -1,7 +1,12 @@
+import re
 import uuid
 from datetime import UTC, datetime
+from ipaddress import ip_address
+from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import EmailStr
+from pydantic import EmailStr, field_validator
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -23,6 +28,8 @@ class UserCreate(UserBase):
 
 
 class UserRegister(SQLModel):
+    model_config = {"extra": "forbid"}
+
     email: EmailStr = Field(max_length=255)
     password: str = Field(min_length=8, max_length=128)
     full_name: str | None = Field(default=None, max_length=255)
@@ -124,3 +131,231 @@ class TokenPayload(SQLModel):
 class NewPassword(SQLModel):
     token: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class SubscriptionPlan(SQLModel, table=True):
+    __tablename__ = "subscriptionplan"
+
+    id: str = Field(primary_key=True, max_length=32)
+    name: str = Field(max_length=100)
+    max_stores: int = Field(ge=1)
+    monthly_audits: int = Field(ge=0)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class Account(SQLModel, table=True):
+    __tablename__ = "account"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    name: str = Field(min_length=1, max_length=120)
+    plan_id: str = Field(
+        default="free", foreign_key="subscriptionplan.id", max_length=32
+    )
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AccountMembership(SQLModel, table=True):
+    __tablename__ = "accountmembership"
+    __table_args__ = (
+        UniqueConstraint("account_id", "user_id", name="uq_account_membership"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(foreign_key="account.id", ondelete="CASCADE")
+    user_id: uuid.UUID = Field(foreign_key="user.id", ondelete="CASCADE")
+    role: str = Field(max_length=16)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+def normalize_store_domain(value: str) -> str:
+    candidate = value.strip()
+    parsed = urlsplit(candidate if "://" in candidate else f"https://{candidate}")
+    if parsed.scheme not in {"http", "https"} or parsed.username or parsed.password:
+        raise ValueError("Enter a public store domain without credentials")
+    try:
+        if parsed.port is not None:
+            raise ValueError("Enter a domain without a port")
+    except ValueError as exc:
+        raise ValueError("Enter a valid public store domain") from exc
+    if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+        raise ValueError("Enter a domain only, without a path or query")
+
+    hostname = parsed.hostname
+    if not hostname:
+        raise ValueError("Enter a valid store domain")
+    try:
+        hostname = hostname.rstrip(".").encode("idna").decode("ascii").lower()
+    except UnicodeError as exc:
+        raise ValueError("Enter a valid public store domain") from exc
+    try:
+        ip_address(hostname)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("Enter a public store domain, not an IP address")
+
+    if (
+        hostname == "localhost"
+        or hostname.endswith((".localhost", ".local", ".internal", ".test"))
+        or "." not in hostname
+        or any(
+            not label
+            or len(label) > 63
+            or not label[0].isalnum()
+            or not label[-1].isalnum()
+            or re.fullmatch(r"[a-z0-9-]+", label) is None
+            for label in hostname.split(".")
+        )
+    ):
+        raise ValueError("Enter a public store domain")
+    return hostname
+
+
+class StoreCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=120)
+    domain: str = Field(min_length=3, max_length=253)
+    platform: Literal["salla"] = "salla"
+
+    @field_validator("domain")
+    @classmethod
+    def validate_domain(cls, value: str) -> str:
+        return normalize_store_domain(value)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.strip()
+
+
+class Store(SQLModel, table=True):
+    __tablename__ = "store"
+    __table_args__ = (
+        UniqueConstraint("account_id", "domain", name="uq_store_account_domain"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(foreign_key="account.id", ondelete="CASCADE")
+    name: str = Field(min_length=1, max_length=120)
+    domain: str = Field(min_length=3, max_length=253)
+    platform: str = Field(default="salla", max_length=32)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AccountOnboard(SQLModel):
+    account_name: str = Field(min_length=1, max_length=120)
+    store_name: str = Field(min_length=1, max_length=120)
+    store_domain: str = Field(min_length=3, max_length=253)
+    platform: Literal["salla"] = "salla"
+
+    @field_validator("store_domain")
+    @classmethod
+    def validate_store_domain(cls, value: str) -> str:
+        return normalize_store_domain(value)
+
+    @field_validator("account_name", "store_name", mode="before")
+    @classmethod
+    def normalize_names(cls, value: str) -> str:
+        return value.strip()
+
+
+class AccountSummary(SQLModel):
+    id: uuid.UUID
+    name: str
+    plan_id: str
+    role: Literal["owner", "member"]
+    created_at: datetime
+
+
+class AccountsPublic(SQLModel):
+    data: list[AccountSummary]
+    count: int
+
+
+class StorePublic(SQLModel):
+    id: uuid.UUID
+    account_id: uuid.UUID
+    name: str
+    domain: str
+    platform: str
+    created_at: datetime
+
+
+class StoresPublic(SQLModel):
+    data: list[StorePublic]
+    count: int
+
+
+class AuditLog(SQLModel, table=True):
+    __tablename__ = "auditlog"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID | None = Field(
+        default=None, foreign_key="account.id", ondelete="CASCADE"
+    )
+    actor_user_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
+    action: str = Field(max_length=100)
+    resource_type: str = Field(max_length=80)
+    resource_id: str | None = Field(default=None, max_length=100)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AuditLogPublic(SQLModel):
+    id: uuid.UUID
+    account_id: uuid.UUID | None
+    actor_user_id: uuid.UUID | None
+    action: str
+    resource_type: str
+    resource_id: str | None
+    created_at: datetime
+
+
+class JobRun(SQLModel, table=True):
+    __tablename__ = "jobrun"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    task_id: str = Field(unique=True, max_length=100)
+    task_name: str = Field(max_length=200)
+    status: str = Field(default="queued", max_length=32)
+    error_type: str | None = Field(default=None, max_length=200)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+    updated_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class JobRunPublic(SQLModel):
+    id: uuid.UUID
+    task_id: str
+    task_name: str
+    status: str
+    error_type: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ApplicationError(SQLModel, table=True):
+    __tablename__ = "applicationerror"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    path: str = Field(max_length=500)
+    error_type: str = Field(max_length=200)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class ApplicationErrorPublic(SQLModel):
+    id: uuid.UUID
+    path: str
+    error_type: str
+    created_at: datetime
+
+
+class Notification(SQLModel, table=True):
+    __tablename__ = "notification"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(foreign_key="account.id", ondelete="CASCADE")
+    user_id: uuid.UUID = Field(foreign_key="user.id", ondelete="CASCADE")
+    title: str = Field(max_length=160)
+    body: str = Field(max_length=1000)
+    read_at: datetime | None = None
+    created_at: datetime = Field(default_factory=get_datetime_utc)

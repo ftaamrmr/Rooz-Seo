@@ -1,0 +1,212 @@
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import col, func, select
+
+from app.api.deps import CurrentUser, SessionDep
+from app.models import (
+    Account,
+    AccountMembership,
+    AccountOnboard,
+    AccountsPublic,
+    AccountSummary,
+    AuditLog,
+    AuditLogPublic,
+    Store,
+    StoreCreate,
+    StorePublic,
+    StoresPublic,
+    SubscriptionPlan,
+)
+
+router = APIRouter(tags=["accounts"])
+
+
+def require_membership(
+    session: SessionDep, current_user: CurrentUser, account_id: uuid.UUID
+) -> AccountMembership:
+    membership = session.exec(
+        select(AccountMembership).where(
+            AccountMembership.account_id == account_id,
+            AccountMembership.user_id == current_user.id,
+        )
+    ).first()
+    if membership is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+    return membership
+
+
+def add_audit_log(
+    session: SessionDep,
+    *,
+    account_id: uuid.UUID,
+    actor_user_id: uuid.UUID,
+    action: str,
+    resource_type: str,
+    resource_id: uuid.UUID,
+) -> None:
+    session.add(
+        AuditLog(
+            account_id=account_id,
+            actor_user_id=actor_user_id,
+            action=action,
+            resource_type=resource_type,
+            resource_id=str(resource_id),
+        )
+    )
+
+
+@router.get("/accounts", response_model=AccountsPublic)
+def list_accounts(session: SessionDep, current_user: CurrentUser) -> AccountsPublic:
+    memberships = session.exec(
+        select(AccountMembership)
+        .where(AccountMembership.user_id == current_user.id)
+        .order_by(col(AccountMembership.created_at))
+    ).all()
+    summaries = []
+    for membership in memberships:
+        account = session.get(Account, membership.account_id)
+        if account is not None:
+            summaries.append(
+                AccountSummary(
+                    id=account.id,
+                    name=account.name,
+                    plan_id=account.plan_id,
+                    role=membership.role,
+                    created_at=account.created_at,
+                )
+            )
+    return AccountsPublic(data=summaries, count=len(summaries))
+
+
+@router.post(
+    "/accounts/onboard",
+    response_model=StorePublic,
+    status_code=status.HTTP_201_CREATED,
+)
+def onboard_account(
+    *, session: SessionDep, current_user: CurrentUser, onboarding: AccountOnboard
+) -> Any:
+    account = Account(name=onboarding.account_name.strip())
+    store = Store(
+        account_id=account.id,
+        name=onboarding.store_name.strip(),
+        domain=onboarding.store_domain,
+        platform=onboarding.platform,
+    )
+    session.add(account)
+    session.add(
+        AccountMembership(
+            account_id=account.id, user_id=current_user.id, role="owner"
+        )
+    )
+    session.add(store)
+    add_audit_log(
+        session,
+        account_id=account.id,
+        actor_user_id=current_user.id,
+        action="account.onboarded",
+        resource_type="store",
+        resource_id=store.id,
+    )
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409, detail="This store domain is already registered"
+        )
+    session.refresh(store)
+    return store
+
+
+@router.get("/stores", response_model=StoresPublic)
+def list_stores(session: SessionDep, current_user: CurrentUser) -> StoresPublic:
+    statement = (
+        select(Store)
+        .join(AccountMembership, AccountMembership.account_id == Store.account_id)
+        .where(AccountMembership.user_id == current_user.id)
+        .order_by(col(Store.created_at).desc())
+    )
+    stores = session.exec(statement).all()
+    return StoresPublic(data=stores, count=len(stores))
+
+
+@router.post(
+    "/accounts/{account_id}/stores",
+    response_model=StorePublic,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_store(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    account_id: uuid.UUID,
+    store_in: StoreCreate,
+) -> Any:
+    membership = require_membership(session, current_user, account_id)
+    if membership.role != "owner":
+        raise HTTPException(status_code=403, detail="Only account owners can add stores")
+
+    account = session.get(Account, account_id)
+    plan = session.get(SubscriptionPlan, account.plan_id) if account else None
+    if account is None or plan is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    store_count = session.exec(
+        select(func.count()).select_from(Store).where(Store.account_id == account_id)
+    ).one()
+    if store_count >= plan.max_stores:
+        raise HTTPException(
+            status_code=409,
+            detail="Your current plan has reached its store limit",
+        )
+
+    store = Store(
+        account_id=account_id,
+        name=store_in.name.strip(),
+        domain=store_in.domain,
+        platform=store_in.platform,
+    )
+    session.add(store)
+    try:
+        session.flush()
+        add_audit_log(
+            session,
+            account_id=account_id,
+            actor_user_id=current_user.id,
+            action="store.created",
+            resource_type="store",
+            resource_id=store.id,
+        )
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409, detail="This store domain is already registered"
+        )
+    session.refresh(store)
+    return store
+
+
+@router.get(
+    "/accounts/{account_id}/audit-logs", response_model=list[AuditLogPublic]
+)
+def list_account_audit_logs(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    account_id: uuid.UUID,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=100),
+) -> list[AuditLog]:
+    require_membership(session, current_user, account_id)
+    return session.exec(
+        select(AuditLog)
+        .where(AuditLog.account_id == account_id)
+        .order_by(col(AuditLog.created_at).desc())
+        .offset(skip)
+        .limit(limit)
+    ).all()

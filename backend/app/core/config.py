@@ -3,6 +3,7 @@ from typing import Literal, Self
 
 from pydantic import (
     EmailStr,
+    Field,
     HttpUrl,
     PostgresDsn,
     computed_field,
@@ -20,15 +21,16 @@ class Settings(BaseSettings):
         extra="ignore",
     )
     API_V1_STR: str = "/api/v1"
-    SECRET_KEY: str
     # 60 minutes * 24 hours * 8 days = 8 days
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8
     FRONTEND_HOST: str = "http://localhost:5173"
-    FASTAPI_ENV: Literal["development"] | None = None
+    FASTAPI_ENV: Literal["development", "production", "test"] | None = None
 
     PROJECT_NAME: str
+    SECRET_KEY: str = Field(min_length=32)
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
+    REDIS_URL: str = "redis://redis:6379/0"
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
@@ -63,13 +65,15 @@ class Settings(BaseSettings):
 
     EMAIL_TEST_USER: EmailStr = "test@example.com"
     FIRST_SUPERUSER: EmailStr
-    FIRST_SUPERUSER_PASSWORD: str
+    FIRST_SUPERUSER_PASSWORD: str = Field(min_length=12, max_length=128)
 
     def _check_default_secret(self, var_name: str, value: str | None) -> None:
-        if value == "changethis":
+        if value and (
+            value.lower() == "changethis" or value.lower().startswith("replace_with_")
+        ):
             message = (
-                f'The value of {var_name} is "changethis", '
-                "for security, please change it, at least for deployments."
+                f"The value of {var_name} is a known placeholder; "
+                "replace it with a unique secret before deployment."
             )
             if self.FASTAPI_ENV == "development":
                 warnings.warn(message, stacklevel=1)
