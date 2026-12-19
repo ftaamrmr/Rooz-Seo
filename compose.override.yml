@@ -36,3 +36,15 @@ services:
       - "127.0.0.1:8025:8025"
     networks:
       - default
+
+  playwright:
+    profiles:
+      - test
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.playwright
+    environment:
+      PLAYWRIGHT_BASE_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
