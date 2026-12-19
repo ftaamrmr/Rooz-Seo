@@ -1,5 +1,5 @@
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
@@ -22,6 +22,14 @@ from app.models import (
 )
 
 router = APIRouter(tags=["accounts"])
+
+
+def validate_membership_role(value: str) -> Literal["owner", "member"]:
+    if value == "owner":
+        return "owner"
+    if value == "member":
+        return "member"
+    raise RuntimeError("Account membership has an invalid role")
 
 
 def require_membership(
@@ -74,7 +82,7 @@ def list_accounts(session: SessionDep, current_user: CurrentUser) -> AccountsPub
                     id=account.id,
                     name=account.name,
                     plan_id=account.plan_id,
-                    role=membership.role,
+                    role=validate_membership_role(membership.role),
                     created_at=account.created_at,
                 )
             )
@@ -98,9 +106,7 @@ def onboard_account(
     )
     session.add(account)
     session.add(
-        AccountMembership(
-            account_id=account.id, user_id=current_user.id, role="owner"
-        )
+        AccountMembership(account_id=account.id, user_id=current_user.id, role="owner")
     )
     session.add(store)
     add_audit_log(
@@ -126,12 +132,18 @@ def onboard_account(
 def list_stores(session: SessionDep, current_user: CurrentUser) -> StoresPublic:
     statement = (
         select(Store)
-        .join(AccountMembership, AccountMembership.account_id == Store.account_id)
+        .join(
+            AccountMembership,
+            col(AccountMembership.account_id) == col(Store.account_id),
+        )
         .where(AccountMembership.user_id == current_user.id)
         .order_by(col(Store.created_at).desc())
     )
-    stores = session.exec(statement).all()
-    return StoresPublic(data=stores, count=len(stores))
+    stores = list(session.exec(statement).all())
+    return StoresPublic(
+        data=[StorePublic.model_validate(store) for store in stores],
+        count=len(stores),
+    )
 
 
 @router.post(
@@ -148,9 +160,13 @@ def create_store(
 ) -> Any:
     membership = require_membership(session, current_user, account_id)
     if membership.role != "owner":
-        raise HTTPException(status_code=403, detail="Only account owners can add stores")
+        raise HTTPException(
+            status_code=403, detail="Only account owners can add stores"
+        )
 
-    account = session.get(Account, account_id)
+    account = session.exec(
+        select(Account).where(Account.id == account_id).with_for_update()
+    ).first()
     plan = session.get(SubscriptionPlan, account.plan_id) if account else None
     if account is None or plan is None:
         raise HTTPException(status_code=404, detail="Account not found")
@@ -191,9 +207,7 @@ def create_store(
     return store
 
 
-@router.get(
-    "/accounts/{account_id}/audit-logs", response_model=list[AuditLogPublic]
-)
+@router.get("/accounts/{account_id}/audit-logs", response_model=list[AuditLogPublic])
 def list_account_audit_logs(
     *,
     session: SessionDep,
@@ -203,10 +217,12 @@ def list_account_audit_logs(
     limit: int = Query(default=100, ge=1, le=100),
 ) -> list[AuditLog]:
     require_membership(session, current_user, account_id)
-    return session.exec(
-        select(AuditLog)
-        .where(AuditLog.account_id == account_id)
-        .order_by(col(AuditLog.created_at).desc())
-        .offset(skip)
-        .limit(limit)
-    ).all()
+    return list(
+        session.exec(
+            select(AuditLog)
+            .where(AuditLog.account_id == account_id)
+            .order_by(col(AuditLog.created_at).desc())
+            .offset(skip)
+            .limit(limit)
+        ).all()
+    )

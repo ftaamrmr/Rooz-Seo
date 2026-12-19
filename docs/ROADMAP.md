@@ -12,6 +12,9 @@
 
 ## Phase 2 — Audit pipeline
 
+- Before public launch, cap/rate-limit account creation and onboarding, add
+  abuse monitoring, and verify store ownership through a supported challenge
+  or official platform authorization.
 - Define auditable page/site scope, crawl budgets, retention, queue retry rules,
   and result schemas.
 - Implement safe URL resolution, DNS/IP pinning, redirect validation, and

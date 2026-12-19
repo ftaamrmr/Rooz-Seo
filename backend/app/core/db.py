@@ -26,7 +26,7 @@ def init_db(session: Session) -> None:
             SubscriptionPlan(
                 id="free",
                 name="Free",
-                max_stores=3,
+                max_stores=1,
                 monthly_audits=0,
             )
         )

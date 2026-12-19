@@ -40,7 +40,7 @@ def upgrade() -> None:
             {
                 "id": "free",
                 "name": "Free",
-                "max_stores": 3,
+                "max_stores": 1,
                 "monthly_audits": 0,
                 "created_at": datetime.now(UTC),
             }
@@ -80,6 +80,7 @@ def upgrade() -> None:
         sa.Column("role", sa.String(length=16), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("account_id", "user_id", name="uq_account_membership"),
+        sa.CheckConstraint("role IN ('owner', 'member')", name="ck_account_membership_role"),
     )
     op.create_table(
         "store",

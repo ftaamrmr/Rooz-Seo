@@ -8,7 +8,8 @@
 - Added Account, AccountMembership, Store, SubscriptionPlan, AuditLog,
   JobRun, ApplicationError, and Notification models.
 - Added tenant-scoped store/account/audit APIs, owner/member checks, a seeded
-  three-store Free plan, and a platform-admin API/dashboard for users, stores,
+  one-store Free plan with concurrency-safe store-limit enforcement, and a
+  platform-admin API/dashboard for users, stores,
   plans, job records, errors, and audit logs.
 - Added Redis/Celery worker configuration and persistent job-state signals.
 - Added environment placeholders, secure settings validation, response
@@ -39,6 +40,10 @@ Corresponding UI areas remain unavailable rather than showing simulated data.
   is registered or enqueued in this phase.
 - The SSRF helper is not a full crawler sandbox; future workers must pin and
   validate DNS answers and redirects at connection time.
+- Before public launch, add controls against unlimited account creation
+  (including signup/onboarding rate limits and abuse monitoring) and verify
+  store ownership before enabling store audits or integrations. Neither
+  account caps nor ownership verification is implemented in Phase 1.
 - Tracked env files were removed from the working tree; this does not erase
   earlier Git history. Rotate any credentials that were ever committed.
 

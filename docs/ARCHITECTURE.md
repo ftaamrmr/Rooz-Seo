@@ -21,7 +21,7 @@ more `Account` records through `AccountMembership`; memberships are `owner` or
 the existing `User.is_superuser` flag. Public registration cannot set that flag.
 
 An account references a `SubscriptionPlan`; Phase 1 seeds a `free` plan with a
-three-store limit and zero monthly audits. `Store` records belong to an account,
+one-store limit and zero monthly audits. `Store` records belong to an account,
 and the initial supported platform value is `salla`. `AuditLog`, `JobRun`,
 `ApplicationError`, and `Notification` provide operational/product foundations.
 No payment processor, subscription billing lifecycle, audit result, or
@@ -34,7 +34,8 @@ notification delivery is implemented.
 - `GET /api/v1/accounts` and `GET /api/v1/stores` return only memberships and
   stores belonging to the authenticated user.
 - `POST /api/v1/accounts/{account_id}/stores` requires account ownership and
-  enforces the referenced plan's store limit.
+  enforces the referenced plan's store limit while holding a row lock on the
+  account, so concurrent store-creation requests cannot exceed the limit.
 - `GET /api/v1/accounts/{account_id}/audit-logs` requires membership in that
   account.
 - `/api/v1/admin/*` is guarded by the existing platform-superuser dependency.

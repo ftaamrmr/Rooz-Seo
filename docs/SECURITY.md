@@ -61,6 +61,16 @@ immediately before connection, pin validated addresses, revalidate redirects,
 limit ports/schemes/response size/time, and block access to cloud metadata and
 private networks at both application and network layers.
 
+## Public-launch abuse controls
+
+Phase 1 intentionally does not limit how many accounts a user can create.
+Before public registration, implement account-creation quotas and signup /
+onboarding rate limits, abuse monitoring, and an operational review path.
+Verify that a merchant controls a submitted store domain (for example through
+an official platform authorization or a domain challenge) before enabling
+crawling, audits, or integrations. A syntactically valid public hostname alone
+does not prove ownership.
+
 ## Operational logging
 
 Unhandled server errors are returned as generic 500 responses and recorded

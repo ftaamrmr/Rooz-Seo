@@ -1,3 +1,5 @@
+from typing import Any
+
 from celery import Celery
 from celery.signals import (
     before_task_publish,
@@ -50,20 +52,21 @@ def _record_job(
         session.commit()
 
 
-@before_task_publish.connect
-def record_published_task(sender: str | None = None, headers: dict | None = None, **_: object) -> None:
+def record_published_task(
+    sender: str | None = None,
+    headers: dict[str, Any] | None = None,
+    **_: object,
+) -> None:
     task_id = headers.get("id") if headers else None
     _record_job(task_id, sender or "unknown", "queued")
 
 
-@task_prerun.connect
 def record_started_task(
     sender: object = None, task_id: str | None = None, **_: object
 ) -> None:
     _record_job(task_id, getattr(sender, "name", "unknown"), "running")
 
 
-@task_postrun.connect
 def record_finished_task(
     sender: object = None,
     task_id: str | None = None,
@@ -74,7 +77,6 @@ def record_finished_task(
     _record_job(task_id, getattr(sender, "name", "unknown"), status)
 
 
-@task_failure.connect
 def record_failed_task(
     sender: object = None,
     task_id: str | None = None,
@@ -87,3 +89,9 @@ def record_failed_task(
         "failed",
         type(exception).__name__ if exception else "TaskError",
     )
+
+
+before_task_publish.connect(record_published_task)
+task_prerun.connect(record_started_task)
+task_postrun.connect(record_finished_task)
+task_failure.connect(record_failed_task)

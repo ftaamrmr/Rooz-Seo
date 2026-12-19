@@ -5,8 +5,9 @@ from ipaddress import ip_address
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import EmailStr, field_validator
-from sqlalchemy import UniqueConstraint
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+from pydantic import Field as PydanticField
+from sqlalchemy import CheckConstraint, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -27,12 +28,12 @@ class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=128)
 
 
-class UserRegister(SQLModel):
-    model_config = {"extra": "forbid"}
+class UserRegister(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
-    email: EmailStr = Field(max_length=255)
-    password: str = Field(min_length=8, max_length=128)
-    full_name: str | None = Field(default=None, max_length=255)
+    email: EmailStr = PydanticField(max_length=255)
+    password: str = PydanticField(min_length=8, max_length=128)
+    full_name: str | None = PydanticField(default=None, max_length=255)
 
 
 # Properties to receive via API on update, all are optional
@@ -158,6 +159,9 @@ class AccountMembership(SQLModel, table=True):
     __tablename__ = "accountmembership"
     __table_args__ = (
         UniqueConstraint("account_id", "user_id", name="uq_account_membership"),
+        CheckConstraint(
+            "role IN ('owner', 'member')", name="ck_account_membership_role"
+        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
