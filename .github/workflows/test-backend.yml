@@ -12,7 +12,22 @@ jobs:
   test-backend:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: roozseo
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: roozseo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U roozseo -d roozseo"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
+      DATABASE_URL: postgresql+psycopg://roozseo:ci-only-password@localhost:5432/roozseo
       PUBLISH_COVERAGE: >-
         ${{ github.event.repository.visibility == 'public' &&
         (github.repository == 'fastapi/full-stack-fastapi-template' || vars.ARTIFACT_VIEWER_ENABLED == 'true') }}
@@ -31,15 +46,12 @@ jobs:
         uses: astral-sh/setup-uv@v10.4.0
         with:
           version: "latest-known"
-      - run: docker compose down -v --remove-orphans
-      - run: docker compose up -d --wait db mailpit
       - name: Migrate DB
         run: uv run bash scripts/prestart.sh
         working-directory: backend
       - name: Run tests
         run: uv run bash scripts/tests-start.sh "Coverage for ${{ github.sha }}"
         working-directory: backend
-      - run: docker compose down -v --remove-orphans
       - name: Generate coverage summary
         working-directory: backend
         run: |
