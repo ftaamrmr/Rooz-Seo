@@ -33,6 +33,17 @@ def test_onboarding_and_tenant_isolation(
     assert response.status_code == 201
     store = response.json()
     assert store["domain"] == "shop.acme.example"
+    duplicate_domain = client.post(
+        f"{base_url}/accounts/onboard",
+        headers=normal_user_token_headers,
+        json={
+            "account_name": "Duplicate",
+            "store_name": "Duplicate Store",
+            "store_domain": "shop.acme.example",
+            "platform": "salla",
+        },
+    )
+    assert duplicate_domain.status_code == 409
 
     account_response = client.get(
         f"{base_url}/accounts", headers=normal_user_token_headers
@@ -129,6 +140,9 @@ def test_store_limit_and_member_permission(
     member_headers = user_authentication_headers(
         client=client, email=member.email, password=password
     )
+    member_accounts = client.get(f"{base_url}/accounts", headers=member_headers)
+    assert member_accounts.status_code == 200
+    assert member_accounts.json()["data"][0]["role"] == "member"
     denied = client.post(
         f"{base_url}/accounts/{account['id']}/stores",
         headers=member_headers,
