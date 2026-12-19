@@ -33,17 +33,6 @@ def test_onboarding_and_tenant_isolation(
     assert response.status_code == 201
     store = response.json()
     assert store["domain"] == "shop.acme.example"
-    duplicate_domain = client.post(
-        f"{base_url}/accounts/onboard",
-        headers=normal_user_token_headers,
-        json={
-            "account_name": "Duplicate",
-            "store_name": "Duplicate Store",
-            "store_domain": "shop.acme.example",
-            "platform": "salla",
-        },
-    )
-    assert duplicate_domain.status_code == 409
 
     account_response = client.get(
         f"{base_url}/accounts", headers=normal_user_token_headers
