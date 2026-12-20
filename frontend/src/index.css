@@ -116,6 +116,10 @@
   }
   body {
     @apply bg-background text-foreground;
+    min-width: 320px;
+    min-height: 100vh;
+    font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+    text-rendering: optimizeLegibility;
   }
   button,
   [role="button"] {

@@ -1,88 +1,69 @@
-# Full Stack FastAPI Template
+# Rooz SEO
 
-[![Test Docker Compose](../../actions/workflows/test-docker-compose.yml/badge.svg)](../../actions/workflows/test-docker-compose.yml)
-[![Test Backend](../../actions/workflows/test-backend.yml/badge.svg)](../../actions/workflows/test-backend.yml)
+Rooz SEO is an Arabic-first SaaS foundation for SEO and generative-engine
+optimization (GEO) workflows for Saudi e-commerce merchants. Phase 1 provides
+secure merchant accounts, tenant-owned Salla store records, onboarding, and
+administrative operations. It does **not** crawl stores or present fabricated
+audit scores.
 
-## Technology Stack and Features
+## Phase 1 capabilities
 
-- ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
-  - 🧰 [SQLModel](https://sqlmodel.tiangolo.com) for the Python SQL database interactions (ORM).
-  - 🔍 [Pydantic](https://docs.pydantic.dev), used by FastAPI, for the data validation and settings management.
-  - 💾 [PostgreSQL](https://www.postgresql.org) as the SQL database.
-- 🚀 [React](https://react.dev) for the frontend.
-  - 🧩 Built into the backend application and served by FastAPI on the same domain as the API.
-  - 💃 Using TypeScript, hooks, [Vite](https://vitejs.dev), and other parts of a modern frontend stack.
-  - 🎨 [Tailwind CSS](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com) for the frontend components.
-  - 🤖 An automatically generated frontend client.
-  - 🧪 [Playwright](https://playwright.dev) for end-to-end testing.
-  - 🦇 Dark mode support.
-- ☁️ [FastAPI Cloud](https://fastapicloud.com) for deployment.
-- 🐋 [Docker Compose](https://www.docker.com) for local services and self-hosted deployment.
-  - 📞 [Traefik](https://traefik.io) as a reverse proxy with automatic HTTPS.
-- 🔒 Secure password hashing by default.
-- 🔑 JWT (JSON Web Token) authentication.
-- 📫 Email-based password recovery.
-- ✉️ [React Email](https://react.email) for email templates.
-- 📬 [Mailpit](https://mailpit.axllent.org) for local email testing during development.
-- ✅ Tests with [Pytest](https://pytest.org).
-- 🏭 CI (continuous integration) and CD (continuous deployment) based on GitHub Actions.
+- FastAPI, SQLModel, PostgreSQL, Alembic, React, TypeScript, Tailwind CSS, and
+  the existing shadcn/ui components.
+- Tenant accounts, owner/member memberships, multiple stores per account,
+  tenant-scoped store and audit-log access, and an initial Free plan limit.
+- Arabic/English UI, RTL/LTR layout, responsive navigation, and light/dark mode.
+- A protected platform-admin area for users, stores, plans, worker jobs,
+  application errors, and audit records.
+- Redis/Celery worker configuration and notification/job persistence foundations.
+- Docker Compose deployment with persistent PostgreSQL/Redis volumes and no
+  public database or Redis ports.
 
-### Dashboard Login
+See [docs/PHASE-1-REPORT.md](docs/PHASE-1-REPORT.md) for what is implemented and
+what remains out of scope.
 
-![Dashboard login screenshot](img/login.png)
+## Local development
 
-### Dashboard - Admin
+Requirements: Docker Compose, Python 3.14+, `uv`, and Node.js. The Docker-based
+workflow builds the frontend and backend together.
 
-![Admin dashboard screenshot](img/dashboard.png)
+1. Copy `.env.example` to `.env`.
+2. Replace all placeholder secrets with unique values. Use URL-safe random
+   values for `SECRET_KEY`, `POSTGRES_PASSWORD`, and
+   `FIRST_SUPERUSER_PASSWORD`; keep the database URL password aligned with
+   `POSTGRES_PASSWORD`.
+3. Start the stack with `docker compose up --build -d`.
+4. Open `http://localhost:8000`. PostgreSQL is bound to loopback for local
+   development; Redis has no published port.
+5. View logs with `docker compose logs -f backend worker`.
 
-### Dashboard - Items
+The backend runs Alembic migrations and idempotent initial-data setup before
+serving traffic. The initial administrator is created from the
+`FIRST_SUPERUSER` settings. Never use example credentials outside isolated
+development.
 
-![Items dashboard screenshot](img/dashboard-items.png)
+For backend tests and checks, use the commands in
+[backend/README.md](backend/README.md). Frontend scripts are listed in
+[frontend/README.md](frontend/README.md).
 
-### Dashboard - Dark Mode
+## Production
 
-![Dark mode dashboard screenshot](img/dashboard-dark.png)
+Configure the required environment variables and deploy with Coolify using
+`compose.yml` and `compose.deploy.yml`. Route the public HTTPS domain to the
+backend container on port 8000 through Coolify's proxy. The Compose files do not
+publish PostgreSQL or Redis ports. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+for Hostinger VPS, Coolify, backups, and environment guidance.
 
-### React Email Templates
+## Project documentation
 
-![Email templates screenshot](img/react-email.png)
-
-### Mailpit - Local Email Testing
-
-![Mailpit screenshot](img/mailpit.png)
-
-### Interactive API Documentation
-
-![API docs](img/docs.png)
-
-## How to Use It
-
-Click the **Use this template** button at the top of this page to create a new repository.
-
-## Backend Development
-
-Backend docs: [backend/README.md](./backend/README.md).
-
-## Frontend Development
-
-Frontend docs: [frontend/README.md](./frontend/README.md).
-
-## Deployment
-
-FastAPI Cloud deployment: [deployment.md](./deployment.md).
-
-Self-hosted deployment with Docker Compose: [deployment-docker-compose.md](./deployment-docker-compose.md).
-
-## Development
-
-General development docs: [development.md](./development.md).
-
-This includes the local FastAPI and Vite workflow, Docker Compose services, `.env` configuration, and more.
-
-## Release Notes
-
-Check the file [release-notes.md](./release-notes.md).
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security](docs/SECURITY.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Phase 1 report](docs/PHASE-1-REPORT.md)
+- [Agent guidance](AGENTS.md)
 
 ## License
 
-The Full Stack FastAPI Template is licensed under the terms of the MIT license.
+This project remains licensed under the MIT License. The original copyright
+notice is preserved in [LICENSE](LICENSE).

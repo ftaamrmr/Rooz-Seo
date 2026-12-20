@@ -1,6 +1,7 @@
 import { Link as RouterLink, useRouterState } from "@tanstack/react-router"
 import type { LucideIcon } from "lucide-react"
 
+import { useLanguage } from "@/components/LanguageProvider"
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -14,6 +15,7 @@ export type Item = {
   icon: LucideIcon
   title: string
   path: string
+  enabled?: boolean
 }
 
 interface MainProps {
@@ -22,6 +24,7 @@ interface MainProps {
 
 export function Main({ items }: MainProps) {
   const { isMobile, setOpenMobile } = useSidebar()
+  const { t } = useLanguage()
   const router = useRouterState()
   const currentPath = router.location.pathname
 
@@ -36,20 +39,34 @@ export function Main({ items }: MainProps) {
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => {
-            const isActive = currentPath === item.path
+            const isActive = item.enabled !== false && currentPath === item.path
 
             return (
               <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton
-                  tooltip={item.title}
-                  isActive={isActive}
-                  asChild
-                >
-                  <RouterLink to={item.path} onClick={handleMenuClick}>
+                {item.enabled === false ? (
+                  <SidebarMenuButton
+                    tooltip={`${item.title} — ${t("soon")}`}
+                    disabled
+                    aria-label={`${item.title} — ${t("soon")}`}
+                  >
                     <item.icon />
                     <span>{item.title}</span>
-                  </RouterLink>
-                </SidebarMenuButton>
+                    <span className="ms-auto text-[10px] text-muted-foreground">
+                      {t("soon")}
+                    </span>
+                  </SidebarMenuButton>
+                ) : (
+                  <SidebarMenuButton
+                    tooltip={item.title}
+                    isActive={isActive}
+                    asChild
+                  >
+                    <RouterLink to={item.path} onClick={handleMenuClick}>
+                      <item.icon />
+                      <span>{item.title}</span>
+                    </RouterLink>
+                  </SidebarMenuButton>
+                )}
               </SidebarMenuItem>
             )
           })}

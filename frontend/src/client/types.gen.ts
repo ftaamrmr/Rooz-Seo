@@ -5,6 +5,168 @@ export type ClientOptions = {
 };
 
 /**
+ * AccountOnboard
+ */
+export type AccountOnboard = {
+    /**
+     * Account Name
+     */
+    account_name: string;
+    /**
+     * Store Name
+     */
+    store_name: string;
+    /**
+     * Store Domain
+     */
+    store_domain: string;
+    /**
+     * Platform
+     */
+    platform?: 'salla';
+};
+
+/**
+ * AccountSummary
+ */
+export type AccountSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Role
+     */
+    role: 'owner' | 'member';
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * AccountsPublic
+ */
+export type AccountsPublic = {
+    /**
+     * Data
+     */
+    data: Array<AccountSummary>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * ApplicationErrorPublic
+ */
+export type ApplicationErrorPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Error Type
+     */
+    error_type: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * AuditLogPublic
+ */
+export type AuditLogPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Account Id
+     */
+    account_id: string | null;
+    /**
+     * Actor User Id
+     */
+    actor_user_id: string | null;
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Resource Type
+     */
+    resource_type: string;
+    /**
+     * Resource Id
+     */
+    resource_id: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * AuditReservationCreate
+ */
+export type AuditReservationCreate = {
+    /**
+     * Store Id
+     */
+    store_id: string;
+    /**
+     * Page Limit
+     */
+    page_limit: number;
+};
+
+/**
+ * AuditReservationPublic
+ */
+export type AuditReservationPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Account Id
+     */
+    account_id: string;
+    /**
+     * Store Id
+     */
+    store_id: string;
+    /**
+     * Page Limit
+     */
+    page_limit: number;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type Body_login_login_access_token = {
@@ -113,6 +275,40 @@ export type ItemsPublic = {
 };
 
 /**
+ * JobRunPublic
+ */
+export type JobRunPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Task Id
+     */
+    task_id: string;
+    /**
+     * Task Name
+     */
+    task_name: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Error Type
+     */
+    error_type: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
  * Message
  */
 export type Message = {
@@ -156,6 +352,132 @@ export type PrivateUserCreate = {
      * Is Verified
      */
     is_verified?: boolean;
+};
+
+/**
+ * StoreCreate
+ */
+export type StoreCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Domain
+     */
+    domain: string;
+    /**
+     * Platform
+     */
+    platform?: 'salla';
+};
+
+/**
+ * StorePublic
+ */
+export type StorePublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Account Id
+     */
+    account_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Domain
+     */
+    domain: string;
+    /**
+     * Platform
+     */
+    platform: string;
+    /**
+     * Crawl Approved At
+     */
+    crawl_approved_at: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * StoresPublic
+ */
+export type StoresPublic = {
+    /**
+     * Data
+     */
+    data: Array<StorePublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * SubscriptionPlan
+ */
+export type SubscriptionPlan = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Max Stores
+     */
+    max_stores: number;
+    /**
+     * Monthly Audits
+     */
+    monthly_audits: number;
+    /**
+     * Max Audit Pages
+     */
+    max_audit_pages?: number;
+    /**
+     * Max Concurrent Audits
+     */
+    max_concurrent_audits?: number;
+    /**
+     * Created At
+     */
+    created_at?: string;
+};
+
+/**
+ * SubscriptionPlanUpdate
+ */
+export type SubscriptionPlanUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Max Stores
+     */
+    max_stores?: number | null;
+    /**
+     * Monthly Audits
+     */
+    monthly_audits?: number | null;
+    /**
+     * Max Audit Pages
+     */
+    max_audit_pages?: number | null;
+    /**
+     * Max Concurrent Audits
+     */
+    max_concurrent_audits?: number | null;
 };
 
 /**
@@ -920,6 +1242,484 @@ export type itemsUpdateItemResponses = {
 };
 
 export type itemsUpdateItemResponse = itemsUpdateItemResponses[keyof itemsUpdateItemResponses];
+
+export type accountsListAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/accounts';
+};
+
+export type accountsListAccountsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountsPublic;
+};
+
+export type accountsListAccountsResponse = accountsListAccountsResponses[keyof accountsListAccountsResponses];
+
+export type accountsOnboardAccountData = {
+    body: AccountOnboard;
+    path?: never;
+    query?: never;
+    url: '/api/v1/accounts/onboard';
+};
+
+export type accountsOnboardAccountErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsOnboardAccountError = accountsOnboardAccountErrors[keyof accountsOnboardAccountErrors];
+
+export type accountsOnboardAccountResponses = {
+    /**
+     * Successful Response
+     */
+    201: StorePublic;
+};
+
+export type accountsOnboardAccountResponse = accountsOnboardAccountResponses[keyof accountsOnboardAccountResponses];
+
+export type accountsListStoresData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/stores';
+};
+
+export type accountsListStoresResponses = {
+    /**
+     * Successful Response
+     */
+    200: StoresPublic;
+};
+
+export type accountsListStoresResponse = accountsListStoresResponses[keyof accountsListStoresResponses];
+
+export type accountsCreateStoreData = {
+    body: StoreCreate;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{account_id}/stores';
+};
+
+export type accountsCreateStoreErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsCreateStoreError = accountsCreateStoreErrors[keyof accountsCreateStoreErrors];
+
+export type accountsCreateStoreResponses = {
+    /**
+     * Successful Response
+     */
+    201: StorePublic;
+};
+
+export type accountsCreateStoreResponse = accountsCreateStoreResponses[keyof accountsCreateStoreResponses];
+
+export type accountsListAccountAuditLogsData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/accounts/{account_id}/audit-logs';
+};
+
+export type accountsListAccountAuditLogsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsListAccountAuditLogsError = accountsListAccountAuditLogsErrors[keyof accountsListAccountAuditLogsErrors];
+
+export type accountsListAccountAuditLogsResponses = {
+    /**
+     * Response Accounts-List Account Audit Logs
+     *
+     * Successful Response
+     */
+    200: Array<AuditLogPublic>;
+};
+
+export type accountsListAccountAuditLogsResponse = accountsListAccountAuditLogsResponses[keyof accountsListAccountAuditLogsResponses];
+
+export type accountsCreateAuditReservationData = {
+    body: AuditReservationCreate;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{account_id}/audit-reservations';
+};
+
+export type accountsCreateAuditReservationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsCreateAuditReservationError = accountsCreateAuditReservationErrors[keyof accountsCreateAuditReservationErrors];
+
+export type accountsCreateAuditReservationResponses = {
+    /**
+     * Successful Response
+     */
+    201: AuditReservationPublic;
+};
+
+export type accountsCreateAuditReservationResponse = accountsCreateAuditReservationResponses[keyof accountsCreateAuditReservationResponses];
+
+export type accountsCancelAuditReservationData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+        /**
+         * Reservation Id
+         */
+        reservation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{account_id}/audit-reservations/{reservation_id}';
+};
+
+export type accountsCancelAuditReservationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsCancelAuditReservationError = accountsCancelAuditReservationErrors[keyof accountsCancelAuditReservationErrors];
+
+export type accountsCancelAuditReservationResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditReservationPublic;
+};
+
+export type accountsCancelAuditReservationResponse = accountsCancelAuditReservationResponses[keyof accountsCancelAuditReservationResponses];
+
+export type platformAdminListUsersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/users';
+};
+
+export type platformAdminListUsersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminListUsersError = platformAdminListUsersErrors[keyof platformAdminListUsersErrors];
+
+export type platformAdminListUsersResponses = {
+    /**
+     * Successful Response
+     */
+    200: UsersPublic;
+};
+
+export type platformAdminListUsersResponse = platformAdminListUsersResponses[keyof platformAdminListUsersResponses];
+
+export type platformAdminListStoresData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/stores';
+};
+
+export type platformAdminListStoresErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminListStoresError = platformAdminListStoresErrors[keyof platformAdminListStoresErrors];
+
+export type platformAdminListStoresResponses = {
+    /**
+     * Response Platform-Admin-List Stores
+     *
+     * Successful Response
+     */
+    200: Array<StorePublic>;
+};
+
+export type platformAdminListStoresResponse = platformAdminListStoresResponses[keyof platformAdminListStoresResponses];
+
+export type platformAdminRevokeStoreCrawlingApprovalData = {
+    body?: never;
+    path: {
+        /**
+         * Store Id
+         */
+        store_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/stores/{store_id}/crawl-approval';
+};
+
+export type platformAdminRevokeStoreCrawlingApprovalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminRevokeStoreCrawlingApprovalError = platformAdminRevokeStoreCrawlingApprovalErrors[keyof platformAdminRevokeStoreCrawlingApprovalErrors];
+
+export type platformAdminRevokeStoreCrawlingApprovalResponses = {
+    /**
+     * Successful Response
+     */
+    200: StorePublic;
+};
+
+export type platformAdminRevokeStoreCrawlingApprovalResponse = platformAdminRevokeStoreCrawlingApprovalResponses[keyof platformAdminRevokeStoreCrawlingApprovalResponses];
+
+export type platformAdminApproveStoreCrawlingData = {
+    body?: never;
+    path: {
+        /**
+         * Store Id
+         */
+        store_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/stores/{store_id}/crawl-approval';
+};
+
+export type platformAdminApproveStoreCrawlingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminApproveStoreCrawlingError = platformAdminApproveStoreCrawlingErrors[keyof platformAdminApproveStoreCrawlingErrors];
+
+export type platformAdminApproveStoreCrawlingResponses = {
+    /**
+     * Successful Response
+     */
+    200: StorePublic;
+};
+
+export type platformAdminApproveStoreCrawlingResponse = platformAdminApproveStoreCrawlingResponses[keyof platformAdminApproveStoreCrawlingResponses];
+
+export type platformAdminListPlansData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/plans';
+};
+
+export type platformAdminListPlansResponses = {
+    /**
+     * Response Platform-Admin-List Plans
+     *
+     * Successful Response
+     */
+    200: Array<SubscriptionPlan>;
+};
+
+export type platformAdminListPlansResponse = platformAdminListPlansResponses[keyof platformAdminListPlansResponses];
+
+export type platformAdminUpdatePlanData = {
+    body: SubscriptionPlanUpdate;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/plans/{plan_id}';
+};
+
+export type platformAdminUpdatePlanErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminUpdatePlanError = platformAdminUpdatePlanErrors[keyof platformAdminUpdatePlanErrors];
+
+export type platformAdminUpdatePlanResponses = {
+    /**
+     * Successful Response
+     */
+    200: SubscriptionPlan;
+};
+
+export type platformAdminUpdatePlanResponse = platformAdminUpdatePlanResponses[keyof platformAdminUpdatePlanResponses];
+
+export type platformAdminListJobsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/jobs';
+};
+
+export type platformAdminListJobsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminListJobsError = platformAdminListJobsErrors[keyof platformAdminListJobsErrors];
+
+export type platformAdminListJobsResponses = {
+    /**
+     * Response Platform-Admin-List Jobs
+     *
+     * Successful Response
+     */
+    200: Array<JobRunPublic>;
+};
+
+export type platformAdminListJobsResponse = platformAdminListJobsResponses[keyof platformAdminListJobsResponses];
+
+export type platformAdminListErrorsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/errors';
+};
+
+export type platformAdminListErrorsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminListErrorsError = platformAdminListErrorsErrors[keyof platformAdminListErrorsErrors];
+
+export type platformAdminListErrorsResponses = {
+    /**
+     * Response Platform-Admin-List Errors
+     *
+     * Successful Response
+     */
+    200: Array<ApplicationErrorPublic>;
+};
+
+export type platformAdminListErrorsResponse = platformAdminListErrorsResponses[keyof platformAdminListErrorsResponses];
+
+export type platformAdminListAuditLogsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/audit-logs';
+};
+
+export type platformAdminListAuditLogsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminListAuditLogsError = platformAdminListAuditLogsErrors[keyof platformAdminListAuditLogsErrors];
+
+export type platformAdminListAuditLogsResponses = {
+    /**
+     * Response Platform-Admin-List Audit Logs
+     *
+     * Successful Response
+     */
+    200: Array<AuditLogPublic>;
+};
+
+export type platformAdminListAuditLogsResponse = platformAdminListAuditLogsResponses[keyof platformAdminListAuditLogsResponses];
 
 export type privateCreateUserData = {
     body: PrivateUserCreate;
