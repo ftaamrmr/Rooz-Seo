@@ -1,7 +1,13 @@
+import re
 import uuid
 from datetime import UTC, datetime
+from ipaddress import ip_address
+from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+from pydantic import Field as PydanticField
+from sqlalchemy import CheckConstraint, Index, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -22,10 +28,12 @@ class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=128)
 
 
-class UserRegister(SQLModel):
-    email: EmailStr = Field(max_length=255)
-    password: str = Field(min_length=8, max_length=128)
-    full_name: str | None = Field(default=None, max_length=255)
+class UserRegister(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = PydanticField(max_length=255)
+    password: str = PydanticField(min_length=8, max_length=128)
+    full_name: str | None = PydanticField(default=None, max_length=255)
 
 
 # Properties to receive via API on update, all are optional
@@ -124,3 +132,390 @@ class TokenPayload(SQLModel):
 class NewPassword(SQLModel):
     token: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class SubscriptionPlan(SQLModel, table=True):
+    __tablename__ = "subscriptionplan"
+
+    id: str = Field(primary_key=True, max_length=32)
+    name: str = Field(max_length=100)
+    max_stores: int = Field(ge=1)
+    monthly_audits: int = Field(ge=0)
+    max_audit_pages: int = Field(default=100, ge=1)
+    max_concurrent_audits: int = Field(default=1, ge=1)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class SubscriptionPlanUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    max_stores: int | None = Field(default=None, ge=1)
+    monthly_audits: int | None = Field(default=None, ge=0)
+    max_audit_pages: int | None = Field(default=None, ge=1)
+    max_concurrent_audits: int | None = Field(default=None, ge=1)
+
+    @field_validator(
+        "name",
+        "max_stores",
+        "monthly_audits",
+        "max_audit_pages",
+        "max_concurrent_audits",
+        mode="before",
+    )
+    @classmethod
+    def reject_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Null is not permitted")
+        return value
+
+
+class Account(SQLModel, table=True):
+    __tablename__ = "account"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    name: str = Field(min_length=1, max_length=120)
+    plan_id: str = Field(
+        default="free", foreign_key="subscriptionplan.id", max_length=32
+    )
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AccountMembership(SQLModel, table=True):
+    __tablename__ = "accountmembership"
+    __table_args__ = (
+        UniqueConstraint("account_id", "user_id", name="uq_account_membership"),
+        CheckConstraint(
+            "role IN ('owner', 'member')", name="ck_account_membership_role"
+        ),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(foreign_key="account.id", ondelete="CASCADE")
+    user_id: uuid.UUID = Field(foreign_key="user.id", ondelete="CASCADE")
+    role: str = Field(max_length=16)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+def normalize_store_domain(value: str) -> str:
+    candidate = value.strip()
+    parsed = urlsplit(candidate if "://" in candidate else f"https://{candidate}")
+    if parsed.scheme not in {"http", "https"} or parsed.username or parsed.password:
+        raise ValueError("Enter a public store domain without credentials")
+    try:
+        if parsed.port is not None:
+            raise ValueError("Enter a domain without a port")
+    except ValueError as exc:
+        raise ValueError("Enter a valid public store domain") from exc
+    if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+        raise ValueError("Enter a domain only, without a path or query")
+
+    hostname = parsed.hostname
+    if not hostname:
+        raise ValueError("Enter a valid store domain")
+    try:
+        hostname = hostname.rstrip(".").encode("idna").decode("ascii").lower()
+    except UnicodeError as exc:
+        raise ValueError("Enter a valid public store domain") from exc
+    try:
+        ip_address(hostname)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("Enter a public store domain, not an IP address")
+
+    if (
+        hostname == "localhost"
+        or hostname.endswith((".localhost", ".local", ".internal", ".test"))
+        or "." not in hostname
+        or any(
+            not label
+            or len(label) > 63
+            or not label[0].isalnum()
+            or not label[-1].isalnum()
+            or re.fullmatch(r"[a-z0-9-]+", label) is None
+            for label in hostname.split(".")
+        )
+    ):
+        raise ValueError("Enter a public store domain")
+    return hostname
+
+
+class StoreCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=120)
+    domain: str = Field(min_length=3, max_length=253)
+    platform: Literal["salla"] = "salla"
+
+    @field_validator("domain")
+    @classmethod
+    def validate_domain(cls, value: str) -> str:
+        return normalize_store_domain(value)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.strip()
+
+
+class Store(SQLModel, table=True):
+    __tablename__ = "store"
+    __table_args__ = (
+        UniqueConstraint("account_id", "domain", name="uq_store_account_domain"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(foreign_key="account.id", ondelete="CASCADE")
+    name: str = Field(min_length=1, max_length=120)
+    domain: str = Field(min_length=3, max_length=253)
+    platform: str = Field(default="salla", max_length=32)
+    crawl_approved_at: datetime | None = None
+    crawl_approved_domain: str | None = Field(default=None, max_length=253)
+    crawl_approved_by_user_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AccountOnboard(SQLModel):
+    account_name: str = Field(min_length=1, max_length=120)
+    store_name: str = Field(min_length=1, max_length=120)
+    store_domain: str = Field(min_length=3, max_length=253)
+    platform: Literal["salla"] = "salla"
+
+    @field_validator("store_domain")
+    @classmethod
+    def validate_store_domain(cls, value: str) -> str:
+        return normalize_store_domain(value)
+
+    @field_validator("account_name", "store_name", mode="before")
+    @classmethod
+    def normalize_names(cls, value: str) -> str:
+        return value.strip()
+
+
+class AccountSummary(SQLModel):
+    id: uuid.UUID
+    name: str
+    plan_id: str
+    role: Literal["owner", "member"]
+    created_at: datetime
+
+
+class AccountsPublic(SQLModel):
+    data: list[AccountSummary]
+    count: int
+
+
+class StorePublic(SQLModel):
+    id: uuid.UUID
+    account_id: uuid.UUID
+    name: str
+    domain: str
+    platform: str
+    crawl_approved_at: datetime | None
+    created_at: datetime
+
+
+class StoresPublic(SQLModel):
+    data: list[StorePublic]
+    count: int
+
+
+class AuditLog(SQLModel, table=True):
+    __tablename__ = "auditlog"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID | None = Field(
+        default=None, foreign_key="account.id", ondelete="CASCADE"
+    )
+    actor_user_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
+    action: str = Field(max_length=100)
+    resource_type: str = Field(max_length=80)
+    resource_id: str | None = Field(default=None, max_length=100)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AuditLogPublic(SQLModel):
+    id: uuid.UUID
+    account_id: uuid.UUID | None
+    actor_user_id: uuid.UUID | None
+    action: str
+    resource_type: str
+    resource_id: str | None
+    created_at: datetime
+
+
+class JobRun(SQLModel, table=True):
+    __tablename__ = "jobrun"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    task_id: str = Field(unique=True, max_length=100)
+    task_name: str = Field(max_length=200)
+    status: str = Field(default="queued", max_length=32)
+    error_type: str | None = Field(default=None, max_length=200)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+    updated_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class JobRunPublic(SQLModel):
+    id: uuid.UUID
+    task_id: str
+    task_name: str
+    status: str
+    error_type: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class AuditReservation(SQLModel, table=True):
+    __tablename__ = "auditreservation"
+    __table_args__ = (
+        Index("ix_auditreservation_account_created", "account_id", "created_at"),
+        Index("ix_auditreservation_account_status", "account_id", "status"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(foreign_key="account.id", ondelete="CASCADE")
+    store_id: uuid.UUID = Field(foreign_key="store.id", ondelete="CASCADE")
+    requested_by_user_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
+    page_limit: int = Field(ge=1)
+    status: str = Field(default="reserved", max_length=32)
+    approved_domain: str | None = Field(default=None, max_length=253)
+    execution_requested_at: datetime | None = None
+    lease_expires_at: datetime | None = None
+    lease_token: uuid.UUID | None = None
+    attempt_count: int = Field(default=0, ge=0)
+    retryable_failure: bool = False
+    last_error_type: str | None = Field(default=None, max_length=200)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+    updated_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AuditReservationPublic(SQLModel):
+    id: uuid.UUID
+    account_id: uuid.UUID
+    store_id: uuid.UUID
+    page_limit: int
+    status: str
+    created_at: datetime
+
+
+class AuditReservationCreate(SQLModel):
+    store_id: uuid.UUID
+    page_limit: int = Field(ge=1)
+
+
+class AuditPage(SQLModel, table=True):
+    __tablename__ = "auditpage"
+    __table_args__ = (
+        UniqueConstraint(
+            "audit_reservation_id", "url", name="uq_auditpage_reservation_url"
+        ),
+        Index("ix_auditpage_reservation", "audit_reservation_id"),
+        CheckConstraint("h1_count >= 0", name="ck_auditpage_h1_count"),
+        CheckConstraint("response_bytes >= 0", name="ck_auditpage_response_bytes"),
+        CheckConstraint("request_count >= 0", name="ck_auditpage_request_count"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    audit_reservation_id: uuid.UUID = Field(
+        foreign_key="auditreservation.id", ondelete="CASCADE"
+    )
+    url: str = Field(max_length=2048)
+    status_code: int | None = None
+    content_type: str | None = Field(default=None, max_length=200)
+    title: str | None = Field(default=None, max_length=1000)
+    meta_description: str | None = Field(default=None, max_length=2000)
+    h1_count: int = Field(default=0, ge=0)
+    canonical_url: str | None = Field(default=None, max_length=2048)
+    robots_noindex: bool = False
+    response_bytes: int = Field(default=0, ge=0)
+    request_count: int = Field(default=1, ge=0)
+    discovered_urls: str = Field(default="")
+    requested_urls: str = Field(default="")
+    error_type: str | None = Field(default=None, max_length=200)
+    fetched_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AuditPagePublic(SQLModel):
+    id: uuid.UUID
+    url: str
+    status_code: int | None
+    content_type: str | None
+    title: str | None
+    meta_description: str | None
+    h1_count: int
+    canonical_url: str | None
+    robots_noindex: bool
+    response_bytes: int
+    request_count: int
+    error_type: str | None
+    fetched_at: datetime
+
+
+class AuditFinding(SQLModel, table=True):
+    __tablename__ = "auditfinding"
+    __table_args__ = (
+        Index("ix_auditfinding_reservation", "audit_reservation_id"),
+        Index("ix_auditfinding_code", "code"),
+        CheckConstraint(
+            "severity IN ('critical', 'warning', 'info')",
+            name="ck_auditfinding_severity",
+        ),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    audit_reservation_id: uuid.UUID = Field(
+        foreign_key="auditreservation.id", ondelete="CASCADE"
+    )
+    url: str = Field(max_length=2048)
+    code: str = Field(max_length=80)
+    severity: str = Field(max_length=16)
+    evidence: str = Field(max_length=1000)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AuditFindingPublic(SQLModel):
+    id: uuid.UUID
+    url: str
+    code: str
+    severity: str
+    evidence: str
+    created_at: datetime
+
+
+class AuditResultsPublic(SQLModel):
+    reservation_id: uuid.UUID
+    status: str
+    pages: list[AuditPagePublic]
+    findings: list[AuditFindingPublic]
+
+
+class ApplicationError(SQLModel, table=True):
+    __tablename__ = "applicationerror"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    path: str = Field(max_length=500)
+    error_type: str = Field(max_length=200)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class ApplicationErrorPublic(SQLModel):
+    id: uuid.UUID
+    path: str
+    error_type: str
+    created_at: datetime
+
+
+class Notification(SQLModel, table=True):
+    __tablename__ = "notification"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(foreign_key="account.id", ondelete="CASCADE")
+    user_id: uuid.UUID = Field(foreign_key="user.id", ondelete="CASCADE")
+    title: str = Field(max_length=160)
+    body: str = Field(max_length=1000)
+    read_at: datetime | None = None
+    created_at: datetime = Field(default_factory=get_datetime_utc)

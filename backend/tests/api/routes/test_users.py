@@ -339,6 +339,18 @@ def test_register_user(client: TestClient, db: Session) -> None:
     assert verified
 
 
+def test_register_user_cannot_assign_admin_role(client: TestClient) -> None:
+    response = client.post(
+        f"{settings.API_V1_STR}/users/signup",
+        json={
+            "email": random_email(),
+            "password": random_lower_string(),
+            "is_superuser": True,
+        },
+    )
+    assert response.status_code == 422
+
+
 def test_register_user_already_exists_error(client: TestClient) -> None:
     password = random_lower_string()
     full_name = random_lower_string()

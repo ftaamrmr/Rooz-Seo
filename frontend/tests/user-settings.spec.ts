@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
+import { expect, test } from "./fixtures"
 import { createUser } from "./utils/privateApi.ts"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser, logOutUser } from "./utils/user"
@@ -240,7 +240,7 @@ test("Selected mode is preserved across sessions", async ({ page }) => {
   expect(isLightMode).toBe(true)
 
   await page.getByTestId("theme-button").click()
-  await page.getByTestId("dark-mode").click()
+  await page.getByTestId("dark-mode").press("Enter")
   let isDarkMode = await page.evaluate(() =>
     document.documentElement.classList.contains("dark"),
   )

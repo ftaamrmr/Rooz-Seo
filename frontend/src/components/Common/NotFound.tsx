@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router"
+import { useLanguage } from "@/components/LanguageProvider"
 import { Button } from "@/components/ui/button"
 
 const NotFound = () => {
+  const { language } = useLanguage()
+  const isArabic = language === "ar"
   return (
     <div
       className="flex min-h-screen items-center justify-center flex-col p-4"
@@ -12,16 +15,20 @@ const NotFound = () => {
           <span className="text-6xl md:text-8xl font-bold leading-none mb-4">
             404
           </span>
-          <span className="text-2xl font-bold mb-2">Oops!</span>
+          <span className="text-2xl font-bold mb-2">
+            {isArabic ? "عذراً!" : "Oops!"}
+          </span>
         </div>
       </div>
 
       <p className="text-lg text-muted-foreground mb-4 text-center z-10">
-        The page you are looking for was not found.
+        {isArabic
+          ? "لم يتم العثور على الصفحة المطلوبة."
+          : "The page you are looking for was not found."}
       </p>
       <div className="z-10">
         <Link to="/">
-          <Button className="mt-4">Go Back</Button>
+          <Button className="mt-4">{isArabic ? "العودة" : "Go Back"}</Button>
         </Link>
       </div>
     </div>

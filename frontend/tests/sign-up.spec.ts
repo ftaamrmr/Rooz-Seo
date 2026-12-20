@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Page, test } from "./fixtures"
 
 import { randomEmail, randomPassword } from "./utils/random"
 
@@ -39,10 +39,10 @@ test("Sign Up button is visible", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Sign Up" })).toBeVisible()
 })
 
-test("Log In link is visible", async ({ page }) => {
+test("Log in link is visible", async ({ page }) => {
   await page.goto("/signup")
 
-  await expect(page.getByRole("link", { name: "Log In" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible()
 })
 
 test("Sign up with valid name, email, and password", async ({ page }) => {
@@ -67,7 +67,7 @@ test("Sign up with invalid email", async ({ page }) => {
   )
   await page.getByRole("button", { name: "Sign Up" }).click()
 
-  await expect(page.getByText("Invalid email address")).toBeVisible()
+  await expect(page.getByText("Enter a valid email address")).toBeVisible()
 })
 
 test("Sign up with existing email", async ({ page }) => {
@@ -117,7 +117,7 @@ test("Sign up with mismatched passwords", async ({ page }) => {
   await fillForm(page, fullName, email, password, password2)
   await page.getByRole("button", { name: "Sign Up" }).click()
 
-  await expect(page.getByText("The passwords don't match")).toBeVisible()
+  await expect(page.getByText("Passwords do not match")).toBeVisible()
 })
 
 test("Sign up with missing full name", async ({ page }) => {
@@ -130,7 +130,7 @@ test("Sign up with missing full name", async ({ page }) => {
   await fillForm(page, fullName, email, password, password)
   await page.getByRole("button", { name: "Sign Up" }).click()
 
-  await expect(page.getByText("Full Name is required")).toBeVisible()
+  await expect(page.getByText("Full name is required")).toBeVisible()
 })
 
 test("Sign up with missing email", async ({ page }) => {
@@ -143,7 +143,7 @@ test("Sign up with missing email", async ({ page }) => {
   await fillForm(page, fullName, email, password, password)
   await page.getByRole("button", { name: "Sign Up" }).click()
 
-  await expect(page.getByText("Invalid email address")).toBeVisible()
+  await expect(page.getByText("Enter a valid email address")).toBeVisible()
 })
 
 test("Sign up with missing password", async ({ page }) => {

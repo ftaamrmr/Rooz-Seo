@@ -8,4 +8,5 @@ FASTAPI_ENV=development uv run python -c "import app.main; import json; print(js
 cd ..
 mv openapi.json frontend/
 bun run --filter frontend generate-client
+sed -i 's/[[:space:]]*$//' frontend/src/client/sdk.gen.ts
 bun run lint

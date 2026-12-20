@@ -2,7 +2,7 @@ from sqlmodel import Session, create_engine, select
 
 from app import crud
 from app.core.config import settings
-from app.models import User, UserCreate
+from app.models import SubscriptionPlan, User, UserCreate
 
 engine = create_engine(str(settings.DATABASE_URL), pool_pre_ping=True)
 
@@ -20,6 +20,17 @@ def init_db(session: Session) -> None:
 
     # This works because the models are already imported and registered from app.models
     # SQLModel.metadata.create_all(engine)
+
+    if session.get(SubscriptionPlan, "free") is None:
+        session.add(
+            SubscriptionPlan(
+                id="free",
+                name="Free",
+                max_stores=1,
+                monthly_audits=0,
+            )
+        )
+        session.commit()
 
     user = session.exec(
         select(User).where(User.email == settings.FIRST_SUPERUSER)

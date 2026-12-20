@@ -1,11 +1,7 @@
 import { Link } from "@tanstack/react-router"
 
-import { useTheme } from "@/components/theme-provider"
+import { useLanguage } from "@/components/LanguageProvider"
 import { cn } from "@/lib/utils"
-import icon from "/assets/images/fastapi-icon.svg"
-import iconLight from "/assets/images/fastapi-icon-light.svg"
-import logo from "/assets/images/fastapi-logo.svg"
-import logoLight from "/assets/images/fastapi-logo-light.svg"
 
 interface LogoProps {
   variant?: "full" | "icon" | "responsive"
@@ -18,39 +14,29 @@ export function Logo({
   className,
   asLink = true,
 }: LogoProps) {
-  const { resolvedTheme } = useTheme()
-  const isDark = resolvedTheme === "dark"
-
-  const fullLogo = isDark ? logoLight : logo
-  const iconLogo = isDark ? iconLight : icon
-
-  const content =
-    variant === "responsive" ? (
-      <>
-        <img
-          src={fullLogo}
-          alt="FastAPI"
-          className={cn(
-            "h-6 w-auto group-data-[collapsible=icon]:hidden",
-            className,
-          )}
-        />
-        <img
-          src={iconLogo}
-          alt="FastAPI"
-          className={cn(
-            "size-5 hidden group-data-[collapsible=icon]:block",
-            className,
-          )}
-        />
-      </>
-    ) : (
-      <img
-        src={variant === "full" ? fullLogo : iconLogo}
-        alt="FastAPI"
-        className={cn(variant === "full" ? "h-6 w-auto" : "size-5", className)}
-      />
-    )
+  const { language } = useLanguage()
+  const content = (
+    <span
+      className={cn(
+        "flex items-center gap-2.5",
+        variant === "responsive" &&
+          "group-data-[collapsible=icon]:justify-center",
+        className,
+      )}
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm">
+        R
+      </span>
+      {variant !== "icon" && (
+        <span className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
+          <span className="font-semibold tracking-tight">Rooz SEO</span>
+          <span className="text-[10px] text-muted-foreground">
+            {language === "ar" ? "ذكاء المتاجر" : "Store intelligence"}
+          </span>
+        </span>
+      )}
+    </span>
+  )
 
   if (!asLink) {
     return content

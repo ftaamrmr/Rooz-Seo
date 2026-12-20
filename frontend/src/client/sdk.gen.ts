@@ -2,7 +2,7 @@
 
 import { type Client, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
+import type { accountsCancelAuditReservationData, accountsCancelAuditReservationErrors, accountsCancelAuditReservationResponses, accountsCreateAuditReservationData, accountsCreateAuditReservationErrors, accountsCreateAuditReservationResponses, accountsCreateStoreData, accountsCreateStoreErrors, accountsCreateStoreResponses, accountsListAccountAuditLogsData, accountsListAccountAuditLogsErrors, accountsListAccountAuditLogsResponses, accountsListAccountsData, accountsListAccountsResponses, accountsListStoresData, accountsListStoresResponses, accountsOnboardAccountData, accountsOnboardAccountErrors, accountsOnboardAccountResponses, itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenResponses, platformAdminApproveStoreCrawlingData, platformAdminApproveStoreCrawlingErrors, platformAdminApproveStoreCrawlingResponses, platformAdminListAuditLogsData, platformAdminListAuditLogsErrors, platformAdminListAuditLogsResponses, platformAdminListErrorsData, platformAdminListErrorsErrors, platformAdminListErrorsResponses, platformAdminListJobsData, platformAdminListJobsErrors, platformAdminListJobsResponses, platformAdminListPlansData, platformAdminListPlansResponses, platformAdminListStoresData, platformAdminListStoresErrors, platformAdminListStoresResponses, platformAdminListUsersData, platformAdminListUsersErrors, platformAdminListUsersResponses, platformAdminRevokeStoreCrawlingApprovalData, platformAdminRevokeStoreCrawlingApprovalErrors, platformAdminRevokeStoreCrawlingApprovalResponses, platformAdminUpdatePlanData, platformAdminUpdatePlanErrors, platformAdminUpdatePlanResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -36,7 +36,7 @@ export class LoginService {
             }
         });
     }
-    
+
     /**
      * Test Token
      *
@@ -50,7 +50,7 @@ export class LoginService {
             ...options
         });
     }
-    
+
     /**
      * Recover Password
      *
@@ -63,7 +63,7 @@ export class LoginService {
             ...options
         });
     }
-    
+
     /**
      * Reset Password
      *
@@ -80,7 +80,7 @@ export class LoginService {
             }
         });
     }
-    
+
     /**
      * Recover Password Html Content
      *
@@ -110,7 +110,7 @@ export class UsersService {
             ...options
         });
     }
-    
+
     /**
      * Create User
      *
@@ -128,7 +128,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Delete User Me
      *
@@ -142,7 +142,7 @@ export class UsersService {
             ...options
         });
     }
-    
+
     /**
      * Read User Me
      *
@@ -156,7 +156,7 @@ export class UsersService {
             ...options
         });
     }
-    
+
     /**
      * Update User Me
      *
@@ -174,7 +174,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Update Password Me
      *
@@ -192,7 +192,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Register User
      *
@@ -209,7 +209,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Delete User
      *
@@ -223,7 +223,7 @@ export class UsersService {
             ...options
         });
     }
-    
+
     /**
      * Read User By Id
      *
@@ -237,7 +237,7 @@ export class UsersService {
             ...options
         });
     }
-    
+
     /**
      * Update User
      *
@@ -271,7 +271,7 @@ export class UtilsService {
             ...options
         });
     }
-    
+
     /**
      * Health Check
      */
@@ -298,7 +298,7 @@ export class ItemsService {
             ...options
         });
     }
-    
+
     /**
      * Create Item
      *
@@ -316,7 +316,7 @@ export class ItemsService {
             }
         });
     }
-    
+
     /**
      * Delete Item
      *
@@ -330,7 +330,7 @@ export class ItemsService {
             ...options
         });
     }
-    
+
     /**
      * Read Item
      *
@@ -344,7 +344,7 @@ export class ItemsService {
             ...options
         });
     }
-    
+
     /**
      * Update Item
      *
@@ -360,6 +360,218 @@ export class ItemsService {
                 'Content-Type': 'application/json',
                 ...options.headers
             }
+        });
+    }
+}
+
+export class AccountsService {
+    /**
+     * List Accounts
+     */
+    public static listAccounts<ThrowOnError extends boolean = true>(options?: Options<accountsListAccountsData, ThrowOnError>) {
+        return (options?.client ?? client).get<accountsListAccountsResponses, unknown, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/accounts',
+            ...options
+        });
+    }
+
+    /**
+     * Onboard Account
+     */
+    public static onboardAccount<ThrowOnError extends boolean = true>(options: Options<accountsOnboardAccountData, ThrowOnError>) {
+        return (options.client ?? client).post<accountsOnboardAccountResponses, accountsOnboardAccountErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/accounts/onboard',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * List Stores
+     */
+    public static listStores<ThrowOnError extends boolean = true>(options?: Options<accountsListStoresData, ThrowOnError>) {
+        return (options?.client ?? client).get<accountsListStoresResponses, unknown, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/stores',
+            ...options
+        });
+    }
+
+    /**
+     * Create Store
+     */
+    public static createStore<ThrowOnError extends boolean = true>(options: Options<accountsCreateStoreData, ThrowOnError>) {
+        return (options.client ?? client).post<accountsCreateStoreResponses, accountsCreateStoreErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/accounts/{account_id}/stores',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * List Account Audit Logs
+     */
+    public static listAccountAuditLogs<ThrowOnError extends boolean = true>(options: Options<accountsListAccountAuditLogsData, ThrowOnError>) {
+        return (options.client ?? client).get<accountsListAccountAuditLogsResponses, accountsListAccountAuditLogsErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/accounts/{account_id}/audit-logs',
+            ...options
+        });
+    }
+
+    /**
+     * Create Audit Reservation
+     */
+    public static createAuditReservation<ThrowOnError extends boolean = true>(options: Options<accountsCreateAuditReservationData, ThrowOnError>) {
+        return (options.client ?? client).post<accountsCreateAuditReservationResponses, accountsCreateAuditReservationErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/accounts/{account_id}/audit-reservations',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * Cancel Audit Reservation
+     */
+    public static cancelAuditReservation<ThrowOnError extends boolean = true>(options: Options<accountsCancelAuditReservationData, ThrowOnError>) {
+        return (options.client ?? client).delete<accountsCancelAuditReservationResponses, accountsCancelAuditReservationErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/accounts/{account_id}/audit-reservations/{reservation_id}',
+            ...options
+        });
+    }
+}
+
+export class PlatformAdminService {
+    /**
+     * List Users
+     */
+    public static adminListUsers<ThrowOnError extends boolean = true>(options?: Options<platformAdminListUsersData, ThrowOnError>) {
+        return (options?.client ?? client).get<platformAdminListUsersResponses, platformAdminListUsersErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/admin/users',
+            ...options
+        });
+    }
+
+    /**
+     * List Stores
+     */
+    public static adminListStores<ThrowOnError extends boolean = true>(options?: Options<platformAdminListStoresData, ThrowOnError>) {
+        return (options?.client ?? client).get<platformAdminListStoresResponses, platformAdminListStoresErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/admin/stores',
+            ...options
+        });
+    }
+
+    /**
+     * Revoke Store Crawling Approval
+     */
+    public static adminRevokeStoreCrawlingApproval<ThrowOnError extends boolean = true>(options: Options<platformAdminRevokeStoreCrawlingApprovalData, ThrowOnError>) {
+        return (options.client ?? client).delete<platformAdminRevokeStoreCrawlingApprovalResponses, platformAdminRevokeStoreCrawlingApprovalErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/admin/stores/{store_id}/crawl-approval',
+            ...options
+        });
+    }
+
+    /**
+     * Approve Store Crawling
+     */
+    public static adminApproveStoreCrawling<ThrowOnError extends boolean = true>(options: Options<platformAdminApproveStoreCrawlingData, ThrowOnError>) {
+        return (options.client ?? client).post<platformAdminApproveStoreCrawlingResponses, platformAdminApproveStoreCrawlingErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/admin/stores/{store_id}/crawl-approval',
+            ...options
+        });
+    }
+
+    /**
+     * List Plans
+     */
+    public static adminListPlans<ThrowOnError extends boolean = true>(options?: Options<platformAdminListPlansData, ThrowOnError>) {
+        return (options?.client ?? client).get<platformAdminListPlansResponses, unknown, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/admin/plans',
+            ...options
+        });
+    }
+
+    /**
+     * Update Plan
+     */
+    public static adminUpdatePlan<ThrowOnError extends boolean = true>(options: Options<platformAdminUpdatePlanData, ThrowOnError>) {
+        return (options.client ?? client).patch<platformAdminUpdatePlanResponses, platformAdminUpdatePlanErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/admin/plans/{plan_id}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * List Jobs
+     */
+    public static adminListJobs<ThrowOnError extends boolean = true>(options?: Options<platformAdminListJobsData, ThrowOnError>) {
+        return (options?.client ?? client).get<platformAdminListJobsResponses, platformAdminListJobsErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/admin/jobs',
+            ...options
+        });
+    }
+
+    /**
+     * List Errors
+     */
+    public static adminListErrors<ThrowOnError extends boolean = true>(options?: Options<platformAdminListErrorsData, ThrowOnError>) {
+        return (options?.client ?? client).get<platformAdminListErrorsResponses, platformAdminListErrorsErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/admin/errors',
+            ...options
+        });
+    }
+
+    /**
+     * List Audit Logs
+     */
+    public static adminListAuditLogs<ThrowOnError extends boolean = true>(options?: Options<platformAdminListAuditLogsData, ThrowOnError>) {
+        return (options?.client ?? client).get<platformAdminListAuditLogsResponses, platformAdminListAuditLogsErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/admin/audit-logs',
+            ...options
         });
     }
 }
