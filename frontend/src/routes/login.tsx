@@ -28,7 +28,7 @@ const getFormSchema = (t: (key: TranslationKey) => string) =>
     username: z.email({ message: t("emailInvalid") }),
     password: z
       .string()
-      .min(1, { message: t("password") })
+      .min(1, { message: t("passwordRequired") })
       .min(8, { message: t("passwordMinimum") }),
   }) satisfies z.ZodType<AccessToken>
 

@@ -12,6 +12,10 @@ services:
       SMTP_PORT: "1025"
       SMTP_TLS: "false"
       SMTP_SSL: "false"
+      EMAILS_FROM_EMAIL: roozseo@example.test
+    depends_on:
+      mailpit:
+        condition: service_started
     develop:
       watch:
         - path: ./backend
@@ -48,6 +52,9 @@ services:
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is required for Playwright}
       PLAYWRIGHT_BASE_URL: http://backend:8000
       VITE_API_URL: http://backend:8000
+      MAILPIT_HOST: http://mailpit:8025
     depends_on:
       backend:
         condition: service_healthy
+      mailpit:
+        condition: service_started

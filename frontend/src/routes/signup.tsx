@@ -28,7 +28,7 @@ const getFormSchema = (t: (key: TranslationKey) => string) =>
       full_name: z.string().min(1, { message: t("nameRequired") }),
       password: z
         .string()
-        .min(1, { message: t("password") })
+        .min(1, { message: t("passwordRequired") })
         .min(8, { message: t("passwordMinimum") }),
       confirm_password: z.string().min(1, { message: t("confirmRequired") }),
     })
