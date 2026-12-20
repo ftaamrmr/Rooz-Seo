@@ -47,6 +47,7 @@ services:
       FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER is required for Playwright}
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is required for Playwright}
       PLAYWRIGHT_BASE_URL: http://backend:8000
+      VITE_API_URL: http://backend:8000
     depends_on:
       backend:
         condition: service_healthy
