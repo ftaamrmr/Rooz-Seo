@@ -77,7 +77,9 @@ test("Successful log out", async ({ page }) => {
 
   await page.waitForURL("/")
 
-  await expect(page.getByRole("heading", { name: /Welcome back/ })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: /Welcome back/ }),
+  ).toBeVisible()
 
   await page.getByTestId("user-menu").click()
   await page.getByRole("menuitem", { name: "Log out" }).click()
