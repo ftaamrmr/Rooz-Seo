@@ -45,7 +45,9 @@ test("Log in with valid email and password ", async ({ page }) => {
 
   await page.waitForURL("/")
 
-  await expect(page.getByRole("heading", { name: /Welcome back/ })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: /Welcome back/ }),
+  ).toBeVisible()
 })
 
 test("Log in with invalid email", async ({ page }) => {

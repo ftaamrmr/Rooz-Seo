@@ -11,7 +11,9 @@ test("Platform admin page is accessible and shows its overview", async ({
   await expect(
     page.getByRole("heading", { name: "Platform Admin" }),
   ).toBeVisible()
-  await expect(page.getByText("Manage and review platform records.")).toBeVisible()
+  await expect(
+    page.getByText("Manage and review platform records."),
+  ).toBeVisible()
 })
 
 test("Add User button is visible", async ({ page }) => {

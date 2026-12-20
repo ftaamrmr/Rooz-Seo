@@ -12,7 +12,7 @@ services:
       SMTP_PORT: "1025"
       SMTP_TLS: "false"
       SMTP_SSL: "false"
-      EMAILS_FROM_EMAIL: roozseo@example.test
+      EMAILS_FROM_EMAIL: roozseo@example.com
     depends_on:
       mailpit:
         condition: service_started
