@@ -35,10 +35,14 @@ class Settings(BaseSettings):
     SIGNUP_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=3600, ge=1)
     MAX_ACCOUNTS_PER_USER: int = Field(default=5, ge=1)
     AUDIT_RESERVATIONS_ENABLED: bool = False
+    AUDIT_CRAWLING_ENABLED: bool = False
     AUDIT_MAX_PAGES_PER_RUN: int = Field(default=100, ge=1)
     AUDIT_MAX_CONCURRENT_PER_ACCOUNT: int = Field(default=1, ge=1)
     AUDIT_MAX_CONCURRENT_GLOBAL: int = Field(default=2, ge=1)
     AUDIT_RESERVATION_TTL_SECONDS: int = Field(default=900, ge=60)
+    AUDIT_JOB_LEASE_SECONDS: int = Field(default=120, ge=30, le=1800)
+    AUDIT_HTTP_TIMEOUT_SECONDS: int = Field(default=10, ge=1, le=30)
+    AUDIT_MAX_RESPONSE_BYTES: int = Field(default=2097152, ge=1024, le=10485760)
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

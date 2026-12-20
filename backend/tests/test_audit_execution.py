@@ -1,0 +1,255 @@
+import uuid
+from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from threading import Barrier
+
+import pytest
+from sqlmodel import Session
+
+from app.core.config import settings
+from app.models import Account, AuditReservation, Store, SubscriptionPlan
+from app.services import audit_execution
+from app.services.audit_execution import AuditExecutionError, RetryableAuditError
+
+
+@pytest.fixture
+def audit_reservation(db: Session) -> Generator[AuditReservation]:
+    plan = SubscriptionPlan(
+        id=f"test-{uuid.uuid4().hex[:24]}",
+        name="Execution test",
+        max_stores=1,
+        monthly_audits=5,
+        max_audit_pages=5,
+        max_concurrent_audits=1,
+    )
+    account = Account(name="Execution test", plan_id=plan.id)
+    store = Store(
+        account_id=account.id,
+        name="Execution test",
+        domain="shop.example.com",
+        crawl_approved_at=datetime.now(UTC),
+        crawl_approved_domain="shop.example.com",
+    )
+    reservation = AuditReservation(
+        account_id=account.id,
+        store_id=store.id,
+        page_limit=3,
+        status="reserved",
+        approved_domain=store.domain,
+        execution_requested_at=datetime.now(UTC),
+    )
+    db.add(plan)
+    db.flush()
+    db.add(account)
+    db.flush()
+    db.add(store)
+    db.flush()
+    db.add(reservation)
+    db.commit()
+    db.refresh(reservation)
+    yield reservation
+    db.delete(reservation)
+    db.flush()
+    db.delete(store)
+    db.flush()
+    db.delete(account)
+    db.flush()
+    db.delete(plan)
+    db.commit()
+
+
+def test_expired_lease_rejects_stale_worker_and_is_terminally_recovered(
+    audit_reservation: AuditReservation,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+    execution = audit_execution.acquire_audit_lease(audit_reservation.id)
+    assert execution is not None
+    db.refresh(audit_reservation)
+    audit_reservation.lease_expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    db.add(audit_reservation)
+    db.commit()
+
+    with pytest.raises(AuditExecutionError, match="lease is no longer active"):
+        audit_execution.refresh_audit_lease(execution)
+    with pytest.raises(AuditExecutionError, match="lease is no longer active"):
+        audit_execution.finish_audit(execution)
+    with pytest.raises(AuditExecutionError, match="lease is no longer active"):
+        audit_execution.finish_audit(execution, failed=True)
+
+    assert audit_reservation.id not in audit_execution.recover_expired_audit_leases()
+    db.refresh(audit_reservation)
+    assert audit_reservation.status == "failed"
+    assert audit_reservation.last_error_type == "LeaseExpired"
+    with pytest.raises(AuditExecutionError, match="lease is no longer active"):
+        audit_execution.finish_audit(execution)
+    with pytest.raises(AuditExecutionError, match="lease is no longer active"):
+        audit_execution.finish_audit(execution, failed=True)
+
+
+def test_only_one_concurrent_worker_acquires_a_reservation(
+    audit_reservation: AuditReservation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+    barrier = Barrier(2)
+
+    def acquire() -> object:
+        barrier.wait(timeout=10)
+        return audit_execution.acquire_audit_lease(audit_reservation.id)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        attempts = list(executor.map(lambda _: acquire(), range(2)))
+
+    assert sum(attempt is not None for attempt in attempts) == 1
+
+
+def test_failed_audit_is_failed_under_lease_then_recovered(
+    audit_reservation: AuditReservation,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+
+    def fail_crawl(
+        *_args: object, **_kwargs: object
+    ) -> tuple[list[object], list[object]]:
+        raise RetryableAuditError("controlled failure")
+
+    monkeypatch.setattr(audit_execution, "crawl_site", fail_crawl)
+    with pytest.raises(RetryableAuditError, match="controlled failure"):
+        audit_execution.execute_audit(audit_reservation.id)
+
+    db.refresh(audit_reservation)
+    assert audit_reservation.status == "failed"
+    audit_reservation.updated_at = datetime.now(UTC) - timedelta(
+        seconds=settings.AUDIT_JOB_LEASE_SECONDS + 1
+    )
+    db.add(audit_reservation)
+    db.commit()
+
+    recovered_ids = audit_execution.recover_expired_audit_leases()
+    assert audit_reservation.id in recovered_ids
+    db.refresh(audit_reservation)
+    assert audit_reservation.status == "reserved"
+
+
+@pytest.mark.parametrize("failure", [RuntimeError, AuditExecutionError])
+def test_terminal_failures_are_not_retried(
+    audit_reservation: AuditReservation,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: type[Exception],
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+
+    def fail_crawl(*_args: object, **_kwargs: object) -> None:
+        raise failure("terminal")
+
+    monkeypatch.setattr(audit_execution, "crawl_site", fail_crawl)
+    with pytest.raises(failure):
+        audit_execution.execute_audit(audit_reservation.id)
+    db.refresh(audit_reservation)
+    assert audit_reservation.status == "failed"
+    assert not audit_reservation.retryable_failure
+    audit_reservation.updated_at = datetime.now(UTC) - timedelta(hours=1)
+    db.add(audit_reservation)
+    db.commit()
+    assert audit_reservation.id not in audit_execution.recover_expired_audit_leases()
+    db.refresh(audit_reservation)
+    assert audit_reservation.status == "failed"
+
+
+@pytest.mark.parametrize("rejection", ["approval", "quota", "attempts"])
+def test_retry_revalidates_approval_quotas_and_attempts(
+    audit_reservation: AuditReservation,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    rejection: str,
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+    execution = audit_execution.acquire_audit_lease(audit_reservation.id)
+    assert execution is not None
+    audit_execution.finish_audit(
+        execution, failed=True, failure=RetryableAuditError("temporary")
+    )
+    db.refresh(audit_reservation)
+    audit_reservation.updated_at = datetime.now(UTC) - timedelta(hours=1)
+    if rejection == "approval":
+        store = db.get(Store, audit_reservation.store_id)
+        assert store is not None
+        store.crawl_approved_at = None
+        db.add(store)
+    elif rejection == "quota":
+        account = db.get(Account, audit_reservation.account_id)
+        assert account is not None
+        plan = db.get(SubscriptionPlan, account.plan_id)
+        assert plan is not None
+        plan.monthly_audits = 0
+        db.add(plan)
+    else:
+        audit_reservation.attempt_count = audit_execution.MAX_AUDIT_ATTEMPTS
+    db.add(audit_reservation)
+    db.commit()
+
+    assert audit_reservation.id not in audit_execution.recover_expired_audit_leases()
+    db.refresh(audit_reservation)
+    assert audit_reservation.status == "failed"
+    assert not audit_reservation.retryable_failure
+
+
+def test_retry_uses_original_monthly_reservation(
+    audit_reservation: AuditReservation,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+    account = db.get(Account, audit_reservation.account_id)
+    assert account is not None
+    plan = db.get(SubscriptionPlan, account.plan_id)
+    assert plan is not None
+    plan.monthly_audits = 1
+    db.add(plan)
+    db.commit()
+
+    first = audit_execution.acquire_audit_lease(audit_reservation.id)
+    assert first is not None
+    audit_execution.finish_audit(
+        first, failed=True, failure=RetryableAuditError("temporary")
+    )
+    db.refresh(audit_reservation)
+    audit_reservation.updated_at = datetime.now(UTC) - timedelta(hours=1)
+    db.add(audit_reservation)
+    db.commit()
+    assert audit_reservation.id in audit_execution.recover_expired_audit_leases()
+    assert audit_execution.acquire_audit_lease(audit_reservation.id) is not None
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [("disabled", "cancelled"), ("expired", "expired"), ("approval", "failed")],
+)
+def test_rejected_unleased_reservations_reach_terminal_state(
+    audit_reservation: AuditReservation,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+    expected: str,
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", reason != "disabled")
+    if reason == "expired":
+        audit_reservation.created_at = datetime.now(UTC) - timedelta(
+            seconds=settings.AUDIT_RESERVATION_TTL_SECONDS + 1
+        )
+    elif reason == "approval":
+        store = db.get(Store, audit_reservation.store_id)
+        assert store is not None
+        store.crawl_approved_at = None
+        db.add(store)
+    db.add(audit_reservation)
+    db.commit()
+    assert audit_execution.acquire_audit_lease(audit_reservation.id) is None
+    db.refresh(audit_reservation)
+    assert audit_reservation.status == expected

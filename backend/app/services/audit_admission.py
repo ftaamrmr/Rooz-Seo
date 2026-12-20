@@ -15,6 +15,10 @@ from app.models import (
 )
 
 
+def audit_page_cap(plan: SubscriptionPlan) -> int:
+    return min(plan.max_audit_pages, settings.AUDIT_MAX_PAGES_PER_RUN)
+
+
 def reserve_audit(
     session: Session,
     *,
@@ -95,7 +99,7 @@ def reserve_audit(
             detail="Your plan does not include audits",
         )
 
-    allowed_page_limit = min(plan.max_audit_pages, settings.AUDIT_MAX_PAGES_PER_RUN)
+    allowed_page_limit = audit_page_cap(plan)
     if page_limit < 1 or page_limit > allowed_page_limit:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -158,6 +162,7 @@ def reserve_audit(
         requested_by_user_id=requested_by_user_id,
         page_limit=page_limit,
         status="reserved",
+        approved_domain=store.domain,
         created_at=now,
         updated_at=now,
     )
