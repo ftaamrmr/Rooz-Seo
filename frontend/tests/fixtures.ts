@@ -1,7 +1,7 @@
-import { expect, test as base } from "@playwright/test"
+import { test as base, expect } from "@playwright/test"
 
-export { expect }
 export type { Page } from "@playwright/test"
+export { expect }
 
 export const test = base.extend({
   page: async ({ page }, use) => {
