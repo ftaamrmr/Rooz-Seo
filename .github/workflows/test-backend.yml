@@ -26,8 +26,19 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql+psycopg://roozseo:ci-only-password@localhost:5432/roozseo
+      REDIS_URL: redis://localhost:6379/0
+      SIGNUP_RATE_LIMIT: "1000"
       PUBLISH_COVERAGE: >-
         ${{ github.event.repository.visibility == 'public' &&
         (github.repository == 'fastapi/full-stack-fastapi-template' || vars.ARTIFACT_VIEWER_ENABLED == 'true') }}

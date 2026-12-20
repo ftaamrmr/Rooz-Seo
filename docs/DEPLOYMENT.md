@@ -33,6 +33,14 @@ tracked files or build arguments.
 
 ## Startup and health
 
+Optional abuse-control settings are `SIGNUP_RATE_LIMIT`,
+`SIGNUP_RATE_LIMIT_WINDOW_SECONDS`, and `MAX_ACCOUNTS_PER_USER`. Signup fails
+closed when Redis is unavailable. Audit reservation settings are
+`AUDIT_RESERVATIONS_ENABLED` (default false), `AUDIT_MAX_PAGES_PER_RUN`,
+`AUDIT_MAX_CONCURRENT_PER_ACCOUNT`, `AUDIT_MAX_CONCURRENT_GLOBAL`, and
+`AUDIT_RESERVATION_TTL_SECONDS`.
+Enabling reservations does not enable crawling or start audit jobs.
+
 The backend waits for PostgreSQL and Redis health checks, applies Alembic
 migrations, creates the initial administrator/Free plan if absent, and then
 serves HTTP. The worker starts after the backend health check. Backend,
@@ -61,8 +69,10 @@ loaded.
 ## Reverse proxy and operations
 
 The app expects HTTPS termination upstream; it does not provision certificates
-or depend on Traefik. Configure forwarding headers in the proxy, limit request
-body size and rate, and set a restart policy through the deployment overlay.
+or depend on Traefik. Trust forwarding headers only from the actual proxy and
+ensure clients cannot spoof their source address, since signup limiting uses
+the ASGI client address. Limit request body size and rate at the proxy, and
+set a restart policy through the deployment overlay.
 Monitor container health, PostgreSQL disk/volume usage, Redis memory, worker
 logs, and admin error/job records.
 

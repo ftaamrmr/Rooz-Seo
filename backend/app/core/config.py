@@ -31,6 +31,14 @@ class Settings(BaseSettings):
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
     REDIS_URL: str = "redis://redis:6379/0"
+    SIGNUP_RATE_LIMIT: int = Field(default=5, ge=1)
+    SIGNUP_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    MAX_ACCOUNTS_PER_USER: int = Field(default=5, ge=1)
+    AUDIT_RESERVATIONS_ENABLED: bool = False
+    AUDIT_MAX_PAGES_PER_RUN: int = Field(default=100, ge=1)
+    AUDIT_MAX_CONCURRENT_PER_ACCOUNT: int = Field(default=1, ge=1)
+    AUDIT_MAX_CONCURRENT_GLOBAL: int = Field(default=2, ge=1)
+    AUDIT_RESERVATION_TTL_SECONDS: int = Field(default=900, ge=60)
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

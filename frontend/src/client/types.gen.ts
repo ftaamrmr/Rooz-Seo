@@ -123,6 +123,50 @@ export type AuditLogPublic = {
 };
 
 /**
+ * AuditReservationCreate
+ */
+export type AuditReservationCreate = {
+    /**
+     * Store Id
+     */
+    store_id: string;
+    /**
+     * Page Limit
+     */
+    page_limit: number;
+};
+
+/**
+ * AuditReservationPublic
+ */
+export type AuditReservationPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Account Id
+     */
+    account_id: string;
+    /**
+     * Store Id
+     */
+    store_id: string;
+    /**
+     * Page Limit
+     */
+    page_limit: number;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type Body_login_login_access_token = {
@@ -353,6 +397,10 @@ export type StorePublic = {
      */
     platform: string;
     /**
+     * Crawl Approved At
+     */
+    crawl_approved_at: string | null;
+    /**
      * Created At
      */
     created_at: string;
@@ -393,9 +441,43 @@ export type SubscriptionPlan = {
      */
     monthly_audits: number;
     /**
+     * Max Audit Pages
+     */
+    max_audit_pages?: number;
+    /**
+     * Max Concurrent Audits
+     */
+    max_concurrent_audits?: number;
+    /**
      * Created At
      */
     created_at?: string;
+};
+
+/**
+ * SubscriptionPlanUpdate
+ */
+export type SubscriptionPlanUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Max Stores
+     */
+    max_stores?: number | null;
+    /**
+     * Monthly Audits
+     */
+    monthly_audits?: number | null;
+    /**
+     * Max Audit Pages
+     */
+    max_audit_pages?: number | null;
+    /**
+     * Max Concurrent Audits
+     */
+    max_concurrent_audits?: number | null;
 };
 
 /**
@@ -1289,6 +1371,70 @@ export type accountsListAccountAuditLogsResponses = {
 
 export type accountsListAccountAuditLogsResponse = accountsListAccountAuditLogsResponses[keyof accountsListAccountAuditLogsResponses];
 
+export type accountsCreateAuditReservationData = {
+    body: AuditReservationCreate;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{account_id}/audit-reservations';
+};
+
+export type accountsCreateAuditReservationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsCreateAuditReservationError = accountsCreateAuditReservationErrors[keyof accountsCreateAuditReservationErrors];
+
+export type accountsCreateAuditReservationResponses = {
+    /**
+     * Successful Response
+     */
+    201: AuditReservationPublic;
+};
+
+export type accountsCreateAuditReservationResponse = accountsCreateAuditReservationResponses[keyof accountsCreateAuditReservationResponses];
+
+export type accountsCancelAuditReservationData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+        /**
+         * Reservation Id
+         */
+        reservation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{account_id}/audit-reservations/{reservation_id}';
+};
+
+export type accountsCancelAuditReservationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsCancelAuditReservationError = accountsCancelAuditReservationErrors[keyof accountsCancelAuditReservationErrors];
+
+export type accountsCancelAuditReservationResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditReservationPublic;
+};
+
+export type accountsCancelAuditReservationResponse = accountsCancelAuditReservationResponses[keyof accountsCancelAuditReservationResponses];
+
 export type platformAdminListUsersData = {
     body?: never;
     path?: never;
@@ -1359,6 +1505,66 @@ export type platformAdminListStoresResponses = {
 
 export type platformAdminListStoresResponse = platformAdminListStoresResponses[keyof platformAdminListStoresResponses];
 
+export type platformAdminRevokeStoreCrawlingApprovalData = {
+    body?: never;
+    path: {
+        /**
+         * Store Id
+         */
+        store_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/stores/{store_id}/crawl-approval';
+};
+
+export type platformAdminRevokeStoreCrawlingApprovalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminRevokeStoreCrawlingApprovalError = platformAdminRevokeStoreCrawlingApprovalErrors[keyof platformAdminRevokeStoreCrawlingApprovalErrors];
+
+export type platformAdminRevokeStoreCrawlingApprovalResponses = {
+    /**
+     * Successful Response
+     */
+    200: StorePublic;
+};
+
+export type platformAdminRevokeStoreCrawlingApprovalResponse = platformAdminRevokeStoreCrawlingApprovalResponses[keyof platformAdminRevokeStoreCrawlingApprovalResponses];
+
+export type platformAdminApproveStoreCrawlingData = {
+    body?: never;
+    path: {
+        /**
+         * Store Id
+         */
+        store_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/stores/{store_id}/crawl-approval';
+};
+
+export type platformAdminApproveStoreCrawlingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminApproveStoreCrawlingError = platformAdminApproveStoreCrawlingErrors[keyof platformAdminApproveStoreCrawlingErrors];
+
+export type platformAdminApproveStoreCrawlingResponses = {
+    /**
+     * Successful Response
+     */
+    200: StorePublic;
+};
+
+export type platformAdminApproveStoreCrawlingResponse = platformAdminApproveStoreCrawlingResponses[keyof platformAdminApproveStoreCrawlingResponses];
+
 export type platformAdminListPlansData = {
     body?: never;
     path?: never;
@@ -1376,6 +1582,36 @@ export type platformAdminListPlansResponses = {
 };
 
 export type platformAdminListPlansResponse = platformAdminListPlansResponses[keyof platformAdminListPlansResponses];
+
+export type platformAdminUpdatePlanData = {
+    body: SubscriptionPlanUpdate;
+    path: {
+        /**
+         * Plan Id
+         */
+        plan_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/plans/{plan_id}';
+};
+
+export type platformAdminUpdatePlanErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type platformAdminUpdatePlanError = platformAdminUpdatePlanErrors[keyof platformAdminUpdatePlanErrors];
+
+export type platformAdminUpdatePlanResponses = {
+    /**
+     * Successful Response
+     */
+    200: SubscriptionPlan;
+};
+
+export type platformAdminUpdatePlanResponse = platformAdminUpdatePlanResponses[keyof platformAdminUpdatePlanResponses];
 
 export type platformAdminListJobsData = {
     body?: never;

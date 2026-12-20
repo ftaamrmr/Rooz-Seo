@@ -36,6 +36,16 @@ notification delivery is implemented.
 - `POST /api/v1/accounts/{account_id}/stores` requires account ownership and
   enforces the referenced plan's store limit while holding a row lock on the
   account, so concurrent store-creation requests cannot exceed the limit.
+- Admins can approve or revoke an exact store domain for future crawling and
+  set plan audit quotas. Disabled-by-default audit reservations serialize
+  admission across accounts and enforce plan/global page and concurrency
+  limits. They do not execute tasks or perform network requests.
+- These controls are API-only: platform admins use
+  `POST`/`DELETE /api/v1/admin/stores/{store_id}/crawl-approval` and
+  `PATCH /api/v1/admin/plans/{plan_id}`. Account owners can create and cancel
+  reservations under `/api/v1/accounts/{account_id}/audit-reservations`.
+  A cancelled or expired reservation still counts toward the monthly quota;
+  reservations do not represent completed audits.
 - `GET /api/v1/accounts/{account_id}/audit-logs` requires membership in that
   account.
 - `/api/v1/admin/*` is guarded by the existing platform-superuser dependency.

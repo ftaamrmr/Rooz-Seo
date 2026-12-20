@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from pydantic import Field as PydanticField
-from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlalchemy import CheckConstraint, Index, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -141,7 +141,31 @@ class SubscriptionPlan(SQLModel, table=True):
     name: str = Field(max_length=100)
     max_stores: int = Field(ge=1)
     monthly_audits: int = Field(ge=0)
+    max_audit_pages: int = Field(default=100, ge=1)
+    max_concurrent_audits: int = Field(default=1, ge=1)
     created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class SubscriptionPlanUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    max_stores: int | None = Field(default=None, ge=1)
+    monthly_audits: int | None = Field(default=None, ge=0)
+    max_audit_pages: int | None = Field(default=None, ge=1)
+    max_concurrent_audits: int | None = Field(default=None, ge=1)
+
+    @field_validator(
+        "name",
+        "max_stores",
+        "monthly_audits",
+        "max_audit_pages",
+        "max_concurrent_audits",
+        mode="before",
+    )
+    @classmethod
+    def reject_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Null is not permitted")
+        return value
 
 
 class Account(SQLModel, table=True):
@@ -242,6 +266,11 @@ class Store(SQLModel, table=True):
     name: str = Field(min_length=1, max_length=120)
     domain: str = Field(min_length=3, max_length=253)
     platform: str = Field(default="salla", max_length=32)
+    crawl_approved_at: datetime | None = None
+    crawl_approved_domain: str | None = Field(default=None, max_length=253)
+    crawl_approved_by_user_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
     created_at: datetime = Field(default_factory=get_datetime_utc)
 
 
@@ -281,6 +310,7 @@ class StorePublic(SQLModel):
     name: str
     domain: str
     platform: str
+    crawl_approved_at: datetime | None
     created_at: datetime
 
 
@@ -335,6 +365,39 @@ class JobRunPublic(SQLModel):
     error_type: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class AuditReservation(SQLModel, table=True):
+    __tablename__ = "auditreservation"
+    __table_args__ = (
+        Index("ix_auditreservation_account_created", "account_id", "created_at"),
+        Index("ix_auditreservation_account_status", "account_id", "status"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(foreign_key="account.id", ondelete="CASCADE")
+    store_id: uuid.UUID = Field(foreign_key="store.id", ondelete="CASCADE")
+    requested_by_user_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
+    page_limit: int = Field(ge=1)
+    status: str = Field(default="reserved", max_length=32)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+    updated_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class AuditReservationPublic(SQLModel):
+    id: uuid.UUID
+    account_id: uuid.UUID
+    store_id: uuid.UUID
+    page_limit: int
+    status: str
+    created_at: datetime
+
+
+class AuditReservationCreate(SQLModel):
+    store_id: uuid.UUID
+    page_limit: int = Field(ge=1)
 
 
 class ApplicationError(SQLModel, table=True):

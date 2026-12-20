@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
+from app.core.config import settings
 from app.models import (
     Account,
     AccountMembership,
@@ -14,12 +15,18 @@ from app.models import (
     AccountSummary,
     AuditLog,
     AuditLogPublic,
+    AuditReservation,
+    AuditReservationCreate,
+    AuditReservationPublic,
     Store,
     StoreCreate,
     StorePublic,
     StoresPublic,
     SubscriptionPlan,
+    User,
+    get_datetime_utc,
 )
+from app.services.audit_admission import reserve_audit
 
 router = APIRouter(tags=["accounts"])
 
@@ -97,6 +104,22 @@ def list_accounts(session: SessionDep, current_user: CurrentUser) -> AccountsPub
 def onboard_account(
     *, session: SessionDep, current_user: CurrentUser, onboarding: AccountOnboard
 ) -> Any:
+    locked_user = session.exec(
+        select(User).where(User.id == current_user.id).with_for_update()
+    ).first()
+    if locked_user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    account_count = session.exec(
+        select(func.count())
+        .select_from(AccountMembership)
+        .where(AccountMembership.user_id == current_user.id)
+    ).one()
+    if account_count >= settings.MAX_ACCOUNTS_PER_USER:
+        raise HTTPException(
+            status_code=409,
+            detail="Your account has reached its account-creation limit",
+        )
+
     account = Account(name=onboarding.account_name.strip())
     store = Store(
         account_id=account.id,
@@ -226,3 +249,64 @@ def list_account_audit_logs(
             .limit(limit)
         ).all()
     )
+
+
+@router.post(
+    "/accounts/{account_id}/audit-reservations",
+    response_model=AuditReservationPublic,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_audit_reservation(
+    account_id: uuid.UUID,
+    body: AuditReservationCreate,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> AuditReservation:
+    require_membership(session, current_user, account_id)
+    return reserve_audit(
+        session,
+        account_id=account_id,
+        store_id=body.store_id,
+        requested_by_user_id=current_user.id,
+        page_limit=body.page_limit,
+    )
+
+
+@router.delete(
+    "/accounts/{account_id}/audit-reservations/{reservation_id}",
+    response_model=AuditReservationPublic,
+)
+def cancel_audit_reservation(
+    account_id: uuid.UUID,
+    reservation_id: uuid.UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> AuditReservation:
+    membership = require_membership(session, current_user, account_id)
+    if membership.role != "owner":
+        raise HTTPException(
+            status_code=403, detail="Only account owners can cancel audits"
+        )
+    session.exec(
+        select(Account).where(Account.id == account_id).with_for_update()
+    ).first()
+    reservation = session.exec(
+        select(AuditReservation)
+        .where(
+            AuditReservation.id == reservation_id,
+            AuditReservation.account_id == account_id,
+        )
+        .with_for_update()
+    ).first()
+    if reservation is None:
+        raise HTTPException(status_code=404, detail="Audit reservation not found")
+    if reservation.status != "reserved":
+        raise HTTPException(
+            status_code=409, detail="Audit reservation cannot be cancelled"
+        )
+    reservation.status = "cancelled"
+    reservation.updated_at = get_datetime_utc()
+    session.add(reservation)
+    session.commit()
+    session.refresh(reservation)
+    return reservation

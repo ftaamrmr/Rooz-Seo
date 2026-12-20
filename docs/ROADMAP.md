@@ -12,9 +12,10 @@
 
 ## Phase 2 — Audit pipeline
 
-- Before public launch, cap/rate-limit account creation and onboarding, add
-  abuse monitoring, and verify store ownership through a supported challenge
-  or official platform authorization.
+- Before public launch, add abuse monitoring and verify store ownership through
+  a supported challenge or official platform authorization for self-service.
+  Admin-approved exact domains and bounded, disabled-by-default reservations
+  are available, but no audit execution or crawling exists.
 - Define auditable page/site scope, crawl budgets, retention, queue retry rules,
   and result schemas.
 - Implement safe URL resolution, DNS/IP pinning, redirect validation, and

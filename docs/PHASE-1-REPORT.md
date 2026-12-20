@@ -40,10 +40,11 @@ Corresponding UI areas remain unavailable rather than showing simulated data.
   is registered or enqueued in this phase.
 - The SSRF helper is not a full crawler sandbox; future workers must pin and
   validate DNS answers and redirects at connection time.
-- Before public launch, add controls against unlimited account creation
-  (including signup/onboarding rate limits and abuse monitoring) and verify
-  store ownership before enabling store audits or integrations. Neither
-  account caps nor ownership verification is implemented in Phase 1.
+- Signup rate limits, per-user account caps, admin-approved exact domains, and
+  disabled-by-default audit reservations with plan quotas and concurrency
+  limits have been added. Reservations neither fetch pages nor enqueue tasks.
+  Add abuse monitoring, execution-time protections, and ownership verification
+  for self-service crawling before public launch.
 - Tracked env files were removed from the working tree; this does not erase
   earlier Git history. Rotate any credentials that were ever committed.
 

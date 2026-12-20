@@ -12,6 +12,8 @@
   admin route.
 - Public registration has a strict request schema that rejects extra fields;
   it cannot assign platform privileges.
+- Signup attempts are rate-limited in Redis, failing closed when Redis is
+  unavailable. Onboarding has a per-user account cap under a database row lock.
 
 ## Data isolation and input handling
 
@@ -63,13 +65,29 @@ private networks at both application and network layers.
 
 ## Public-launch abuse controls
 
-Phase 1 intentionally does not limit how many accounts a user can create.
-Before public registration, implement account-creation quotas and signup /
-onboarding rate limits, abuse monitoring, and an operational review path.
-Verify that a merchant controls a submitted store domain (for example through
-an official platform authorization or a domain challenge) before enabling
-crawling, audits, or integrations. A syntactically valid public hostname alone
-does not prove ownership.
+Only platform administrators can approve an exact stored domain for potential
+crawling; approval is not proof of merchant ownership and can be revoked.
+Reservations are disabled by default, do not enqueue work, and require account
+ownership, approval, monthly plan quota, page limits, and per-account and
+global concurrent-reservation limits. All attempts count against the monthly
+quota even if subsequently cancelled or expired. Reserved slots expire on the
+next admission attempt; plan limits are administrator-managed.
+
+Set `SIGNUP_RATE_LIMIT`, `SIGNUP_RATE_LIMIT_WINDOW_SECONDS`,
+`MAX_ACCOUNTS_PER_USER`, `AUDIT_RESERVATIONS_ENABLED`,
+`AUDIT_MAX_PAGES_PER_RUN`, `AUDIT_MAX_CONCURRENT_PER_ACCOUNT`, and
+`AUDIT_MAX_CONCURRENT_GLOBAL`, and `AUDIT_RESERVATION_TTL_SECONDS` for
+operational capacity. Signup limits use the
+ASGI client address; configure proxy trust and edge rate limits carefully so
+clients cannot spoof their address. Distributed signup abuse remains possible:
+add monitoring and an operational review path before public launch.
+
+Before any crawler is enabled, implement ownership verification or retain the
+explicit admin-approval restriction, and enforce admission and budgets again
+at execution, including on every redirect and connection. Build a safe worker
+with page counting, bounded retries, lease recovery, per-domain scope, and the
+network-level SSRF protections above. Reservations alone cannot enforce the
+number of pages fetched. Never enable unrestricted public crawling.
 
 ## Operational logging
 
