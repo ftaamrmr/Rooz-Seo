@@ -53,6 +53,8 @@ services:
       PLAYWRIGHT_BASE_URL: http://backend:8000
       VITE_API_URL: http://backend:8000
       MAILPIT_HOST: http://mailpit:8025
+    volumes:
+      - ./frontend/blob-report:/app/frontend/blob-report
     depends_on:
       backend:
         condition: service_healthy
