@@ -336,9 +336,7 @@ def list_audit_reservations(
         session.exec(
             select(AuditReservation)
             .where(AuditReservation.account_id == account_id)
-            .order_by(
-                col(AuditReservation.created_at).desc(), col(AuditReservation.id)
-            )
+            .order_by(col(AuditReservation.created_at).desc(), col(AuditReservation.id))
             .offset(skip)
             .limit(limit)
         ).all()

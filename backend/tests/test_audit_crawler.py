@@ -381,8 +381,7 @@ def test_crawl_records_fetch_error_without_following_external_links(
     root_response = fake_response(
         headers={"Content-Type": "text/html"},
         body=(
-            b'<a href="https://other.example.com/">External</a>'
-            b'<a href="/item">Item</a>'
+            b'<a href="https://other.example.com/">External</a><a href="/item">Item</a>'
         ),
     )
     connection = Mock()

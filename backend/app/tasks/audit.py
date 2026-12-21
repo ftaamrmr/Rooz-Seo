@@ -25,7 +25,7 @@ def recover_expired_leases() -> int:
     return len(reservation_ids)
 
 
-celery_app.task(
-    name="audit.execute_reservation", soft_time_limit=930, time_limit=960
-)(execute_audit_reservation)
+celery_app.task(name="audit.execute_reservation", soft_time_limit=930, time_limit=960)(
+    execute_audit_reservation
+)
 celery_app.task(name="audit.recover_expired_leases")(recover_expired_leases)

@@ -78,9 +78,7 @@ class _SEOParser(HTMLParser):
         self.links: list[str] = []
         self._in_title = False
 
-    def handle_starttag(
-        self, tag: str, attrs: list[tuple[str, str | None]]
-    ) -> None:
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {key.lower(): value for key, value in attrs}
         if tag == "title":
             self._in_title = True
@@ -277,7 +275,9 @@ class SafeHTTPFetcher:
         parsed = urlsplit(url)
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
         connection_type = (
-            _PinnedHTTPSConnection if parsed.scheme == "https" else _PinnedHTTPConnection
+            _PinnedHTTPSConnection
+            if parsed.scheme == "https"
+            else _PinnedHTTPConnection
         )
         connection = connection_type(
             parsed.hostname or "",
@@ -430,7 +430,7 @@ def _crawl_url(value: str, current_url: str, domain: str) -> str | None:
     try:
         resolved = urljoin(current_url, value)
         candidate = SafeHTTPFetcher(domain)._validate_target(resolved)
-    except (ValueError, CrawlFetchError):
+    except ValueError:
         return None
     parsed = urlsplit(candidate)
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path or "/", "", ""))

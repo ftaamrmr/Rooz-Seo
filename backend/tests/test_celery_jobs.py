@@ -3,7 +3,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-
 from sqlmodel import Session, select
 
 from app.core.celery_app import (

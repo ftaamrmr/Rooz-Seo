@@ -259,9 +259,8 @@ def _assert_active_lease(
     plan = session.get(SubscriptionPlan, account.plan_id) if account else None
     if (
         plan is None
-        or reservation.requests_consumed > min(
-            reservation.page_limit, execution.page_limit, audit_page_cap(plan)
-        )
+        or reservation.requests_consumed
+        > min(reservation.page_limit, execution.page_limit, audit_page_cap(plan))
         or not _within_execution_quotas(session, reservation, plan)
     ):
         raise AuditExecutionError("Audit limits are no longer valid")
@@ -514,9 +513,8 @@ def recover_expired_audit_leases() -> list[uuid.UUID]:
                 continue
             if (
                 reservation.attempt_count >= MAX_AUDIT_ATTEMPTS
-                or reservation.requests_consumed >= min(
-                    reservation.page_limit, audit_page_cap(plan)
-                )
+                or reservation.requests_consumed
+                >= min(reservation.page_limit, audit_page_cap(plan))
                 or not _within_execution_quotas(session, reservation, plan)
             ):
                 _terminalize(session, reservation, "failed", "AuditLimitExceeded")
