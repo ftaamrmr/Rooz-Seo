@@ -305,6 +305,7 @@ class SafeHTTPFetcher:
         *,
         request_budget: int,
         connection_guard: Callable[[str], None],
+        request_guard: Callable[[str], None],
     ) -> FetchedPage:
         current_url = self._validate_target(url)
         requests_used = 0
@@ -323,16 +324,17 @@ class SafeHTTPFetcher:
                 )
 
             current_url = self._validate_target(current_url, previous_scheme)
-            connection_guard(current_url)
-            parsed = urlsplit(current_url)
-            port = parsed.port or (443 if parsed.scheme == "https" else 80)
-            addresses = _resolve_public_addresses(parsed.hostname or "", port)
-            connection_guard(current_url)
+            # Charge a durable slot before DNS or network I/O, including redirects.
+            request_guard(current_url)
             requests_used += 1
             request_urls.append(current_url)
             connection: HTTPConnection | None = None
             response: HTTPResponse | None = None
             try:
+                parsed = urlsplit(current_url)
+                port = parsed.port or (443 if parsed.scheme == "https" else 80)
+                addresses = _resolve_public_addresses(parsed.hostname or "", port)
+                connection_guard(current_url)
                 connection, response = self._request(
                     current_url,
                     addresses[0],
@@ -396,7 +398,11 @@ class SafeHTTPFetcher:
                 exc.requests_used = requests_used
                 raise
             except (HTTPException, OSError, ssl.SSLError) as exc:
-                raise CrawlFetchError(type(exc).__name__) from exc
+                raise CrawlFetchError(
+                    type(exc).__name__,
+                    request_urls=tuple(request_urls),
+                    requests_used=requests_used,
+                ) from exc
             finally:
                 if response is not None:
                     response.close()
@@ -516,6 +522,7 @@ def crawl_site(
     page_limit: int,
     *,
     connection_guard: Callable[[str], None],
+    request_guard: Callable[[str], None],
     fetcher: SafeHTTPFetcher | None = None,
     initial_urls: list[str] | None = None,
     visited_urls: set[str] | None = None,
@@ -552,6 +559,7 @@ def crawl_site(
                 url,
                 request_budget=remaining_budget,
                 connection_guard=connection_guard,
+                request_guard=request_guard,
             )
         except CrawlFetchError as exc:
             page = FetchedPage(
@@ -559,7 +567,7 @@ def crawl_site(
                 status_code=exc.status_code or 0,
                 content_type=exc.content_type,
                 body=b"",
-                requests_used=max(exc.requests_used, 1),
+                requests_used=exc.requests_used,
                 error_type=exc.error_type,
                 request_urls=exc.request_urls,
             )

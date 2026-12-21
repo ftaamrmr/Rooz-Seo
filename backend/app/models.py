@@ -372,6 +372,9 @@ class AuditReservation(SQLModel, table=True):
     __table_args__ = (
         Index("ix_auditreservation_account_created", "account_id", "created_at"),
         Index("ix_auditreservation_account_status", "account_id", "status"),
+        CheckConstraint(
+            "requests_consumed >= 0", name="ck_auditreservation_requests_consumed"
+        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
@@ -387,6 +390,7 @@ class AuditReservation(SQLModel, table=True):
     lease_expires_at: datetime | None = None
     lease_token: uuid.UUID | None = None
     attempt_count: int = Field(default=0, ge=0)
+    requests_consumed: int = Field(default=0, ge=0)
     retryable_failure: bool = False
     last_error_type: str | None = Field(default=None, max_length=200)
     created_at: datetime = Field(default_factory=get_datetime_utc)

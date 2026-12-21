@@ -5,18 +5,20 @@ from dataclasses import dataclass
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from sqlalchemy import delete, func
+from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from app.core.config import settings
 from app.core.db import engine
 from app.models import (
     Account,
+    AccountMembership,
     AuditFinding,
     AuditPage,
     AuditReservation,
     Store,
     SubscriptionPlan,
+    User,
     get_datetime_utc,
 )
 from app.services.audit_admission import audit_page_cap
@@ -45,6 +47,21 @@ class AuditExecution:
     approved_domain: str
     page_limit: int
     lease_token: uuid.UUID
+
+
+def _requester_is_owner(session: Session, reservation: AuditReservation) -> bool:
+    if reservation.requested_by_user_id is None:
+        return False
+    return session.exec(
+        select(AccountMembership)
+        .join(User, col(User.id) == col(AccountMembership.user_id))
+        .where(
+            AccountMembership.account_id == reservation.account_id,
+            AccountMembership.user_id == reservation.requested_by_user_id,
+            AccountMembership.role == "owner",
+            col(User.is_active).is_(True),
+        )
+    ).first() is not None
 
 
 def _approved_store(session: Session, reservation: AuditReservation) -> Store | None:
@@ -152,6 +169,10 @@ def acquire_audit_lease(reservation_id: uuid.UUID) -> AuditExecution | None:
             .where(Account.id == reservation.account_id)
             .with_for_update()
         ).first()
+        if not _requester_is_owner(session, reservation):
+            _terminalize(session, reservation, "failed", "RequesterForbidden")
+            session.commit()
+            return None
         store = _approved_store(session, reservation)
         if store is None:
             _terminalize(session, reservation, "failed", "DomainApprovalInvalid")
@@ -174,7 +195,7 @@ def acquire_audit_lease(reservation_id: uuid.UUID) -> AuditExecution | None:
 
         page_limit = min(reservation.page_limit, audit_page_cap(plan))
         if (
-            page_limit < 1
+            page_limit <= reservation.requests_consumed
             or reservation.attempt_count >= MAX_AUDIT_ATTEMPTS
             or not _within_execution_quotas(session, reservation, plan)
         ):
@@ -206,6 +227,9 @@ def acquire_audit_lease(reservation_id: uuid.UUID) -> AuditExecution | None:
 def _assert_active_lease(
     session: Session, execution: AuditExecution, url: str | None = None
 ) -> tuple[AuditReservation, Store]:
+    # Serialize audit lifecycle transitions with admission, cancellation and admin
+    # controls; never hold this lock during DNS or socket I/O.
+    session.exec(select(func.pg_advisory_xact_lock(724810624)))
     reservation = session.exec(
         select(AuditReservation)
         .where(AuditReservation.id == execution.reservation_id)
@@ -219,6 +243,8 @@ def _assert_active_lease(
         or reservation.lease_expires_at <= get_datetime_utc()
     ):
         raise AuditExecutionError("Audit execution lease is no longer active")
+    if not _requester_is_owner(session, reservation):
+        raise AuditExecutionError("Audit requester is no longer authorized")
     store = _approved_store(session, reservation)
     if store is None or store.domain != execution.approved_domain:
         raise AuditExecutionError("Domain approval is no longer valid")
@@ -228,6 +254,16 @@ def _assert_active_lease(
             raise AuditExecutionError("Requested host is outside the approved domain")
     if not settings.AUDIT_CRAWLING_ENABLED:
         raise AuditExecutionError("Crawling has been disabled")
+    account = session.get(Account, reservation.account_id)
+    plan = session.get(SubscriptionPlan, account.plan_id) if account else None
+    if (
+        plan is None
+        or reservation.requests_consumed > min(
+            reservation.page_limit, execution.page_limit, audit_page_cap(plan)
+        )
+        or not _within_execution_quotas(session, reservation, plan)
+    ):
+        raise AuditExecutionError("Audit limits are no longer valid")
     return reservation, store
 
 
@@ -243,17 +279,39 @@ def refresh_audit_lease(execution: AuditExecution, url: str | None = None) -> No
         session.commit()
 
 
+def charge_audit_request(execution: AuditExecution, url: str) -> None:
+    """Consume one attempt before I/O; retries never refund consumed slots."""
+    with Session(engine) as session:
+        reservation, _ = _assert_active_lease(session, execution, url)
+        account = session.get(Account, reservation.account_id)
+        plan = session.get(SubscriptionPlan, account.plan_id) if account else None
+        if plan is None or reservation.requests_consumed >= min(
+            reservation.page_limit, execution.page_limit, audit_page_cap(plan)
+        ):
+            raise AuditExecutionError("Audit request budget has been exhausted")
+        reservation.requests_consumed += 1
+        now = get_datetime_utc()
+        reservation.lease_expires_at = now + timedelta(
+            seconds=settings.AUDIT_JOB_LEASE_SECONDS
+        )
+        reservation.updated_at = now
+        session.add(reservation)
+        session.commit()
+
+
 def _resume_state(reservation_id: uuid.UUID) -> tuple[set[str], list[str], int]:
     with Session(engine) as session:
         rows = session.exec(
             select(AuditPage).where(AuditPage.audit_reservation_id == reservation_id)
         ).all()
+        reservation = session.get(AuditReservation, reservation_id)
+        if reservation is None:
+            raise AuditExecutionError("Audit reservation not found")
+        requests_used = reservation.requests_consumed
     visited_urls: set[str] = set()
     initial_urls: list[str] = []
-    requests_used = 0
     for row in rows:
         visited_urls.add(row.url)
-        requests_used += row.request_count
         visited_urls.update(json.loads(row.requested_urls or "[]"))
         initial_urls.extend(json.loads(row.discovered_urls or "[]"))
     return visited_urls, initial_urls, requests_used
@@ -274,30 +332,25 @@ def persist_audit_page(
                 AuditPage.url == page.url,
             )
         ).first()
-        if existing is None:
-            page_count = session.exec(
-                select(func.count())
-                .select_from(AuditPage)
-                .where(AuditPage.audit_reservation_id == execution.reservation_id)
-            ).one()
-            request_count = session.exec(
-                select(func.coalesce(func.sum(AuditPage.request_count), 0)).where(
-                    AuditPage.audit_reservation_id == execution.reservation_id
-                )
-            ).one()
-            if (
-                page_count >= execution.page_limit
-                or request_count + page.requests_used > execution.page_limit
-            ):
-                raise AuditExecutionError("Audit page budget has been exhausted")
-        else:
-            session.delete(existing)
-            session.exec(
-                delete(AuditFinding).where(
-                    AuditFinding.audit_reservation_id == execution.reservation_id,
-                    AuditFinding.url == page.url,
-                )
+        if existing is not None:
+            # First persisted result wins. A repeated destination must not replace
+            # earlier data or refund any request slots consumed by redirects.
+            return
+        page_count = session.exec(
+            select(func.count())
+            .select_from(AuditPage)
+            .where(AuditPage.audit_reservation_id == execution.reservation_id)
+        ).one()
+        request_count = session.exec(
+            select(func.coalesce(func.sum(AuditPage.request_count), 0)).where(
+                AuditPage.audit_reservation_id == execution.reservation_id
             )
+        ).one()
+        if (
+            page_count >= execution.page_limit
+            or request_count + page.requests_used > reservation.requests_consumed
+        ):
+            raise AuditExecutionError("Audit page budget has been exhausted")
 
         audit_page = AuditPage(
             audit_reservation_id=execution.reservation_id,
@@ -373,6 +426,7 @@ def execute_audit(reservation_id: uuid.UUID) -> None:
             execution.approved_domain,
             execution.page_limit,
             connection_guard=lambda url: refresh_audit_lease(execution, url),
+            request_guard=lambda url: charge_audit_request(execution, url),
             initial_urls=initial_urls,
             visited_urls=visited_urls,
             requests_used=requests_used,
@@ -449,6 +503,9 @@ def recover_expired_audit_leases() -> list[uuid.UUID]:
                 if account
                 else None
             )
+            if not _requester_is_owner(session, reservation):
+                _terminalize(session, reservation, "failed", "RequesterForbidden")
+                continue
             if _approved_store(session, reservation) is None:
                 _terminalize(session, reservation, "failed", "DomainApprovalInvalid")
                 continue
@@ -457,6 +514,9 @@ def recover_expired_audit_leases() -> list[uuid.UUID]:
                 continue
             if (
                 reservation.attempt_count >= MAX_AUDIT_ATTEMPTS
+                or reservation.requests_consumed >= min(
+                    reservation.page_limit, audit_page_cap(plan)
+                )
                 or not _within_execution_quotas(session, reservation, plan)
             ):
                 _terminalize(session, reservation, "failed", "AuditLimitExceeded")

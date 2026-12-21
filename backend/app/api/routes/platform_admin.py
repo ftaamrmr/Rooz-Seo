@@ -31,6 +31,7 @@ router = APIRouter(
 
 
 def locked_store(session: SessionDep, store_id: uuid.UUID) -> Store:
+    session.exec(select(func.pg_advisory_xact_lock(724810624)))
     account_id = session.exec(
         select(Store.account_id).where(Store.id == store_id)
     ).first()
@@ -144,6 +145,7 @@ def update_plan(
     session: SessionDep,
     current_user: CurrentUser,
 ) -> SubscriptionPlan:
+    session.exec(select(func.pg_advisory_xact_lock(724810624)))
     plan = session.exec(
         select(SubscriptionPlan).where(SubscriptionPlan.id == plan_id).with_for_update()
     ).first()

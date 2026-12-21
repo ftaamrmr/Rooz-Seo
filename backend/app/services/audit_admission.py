@@ -41,6 +41,7 @@ def reserve_audit(
         .where(
             col(AuditReservation.status) == "reserved",
             col(AuditReservation.created_at) <= cutoff,
+            AuditReservation.attempt_count == 0,
         )
         .values(status="expired", updated_at=now)
     )

@@ -69,7 +69,7 @@ def test_approval_and_audit_limits(
     superuser_token_headers: dict[str, str],
 ) -> None:
     owner_id, owner_headers = new_owner(client, db)
-    _, outsider_headers = new_owner(client, db)
+    outsider_id, outsider_headers = new_owner(client, db)
     account, store = new_account(db, owner_id)
     url = f"{settings.API_V1_STR}/accounts/{account.id}/audit-reservations"
     approval = f"{settings.API_V1_STR}/admin/stores/{store.id}/crawl-approval"
@@ -90,6 +90,23 @@ def test_approval_and_audit_limits(
     )
     first = client.post(url, headers=owner_headers, json=body)
     assert first.status_code == 201
+    results_url = f"{url}/{first.json()['id']}/results"
+    assert client.get(url, headers=outsider_headers).status_code == 404
+    assert client.get(results_url, headers=outsider_headers).status_code == 404
+    other_account, _ = new_account(db, outsider_id)
+    other_results_url = (
+        f"{settings.API_V1_STR}/accounts/{other_account.id}"
+        f"/audit-reservations/{first.json()['id']}/results"
+    )
+    assert client.get(other_results_url, headers=outsider_headers).status_code == 404
+    listed = client.get(url, headers=owner_headers)
+    assert listed.status_code == 200
+    assert [row["id"] for row in listed.json()] == [first.json()["id"]]
+    results = client.get(results_url, headers=owner_headers)
+    assert results.status_code == 200
+    assert results.json()["status"] == "reserved"
+    assert results.json()["pages"] == []
+    assert results.json()["findings"] == []
     assert first.json()["page_limit"] == 4
     assert client.post(url, headers=owner_headers, json=body).status_code == 409
     reservation = db.get(AuditReservation, uuid.UUID(first.json()["id"]))
@@ -341,3 +358,4 @@ def test_onboarding_account_cap_handles_concurrency(
     with ThreadPoolExecutor(max_workers=2) as executor:
         results = list(executor.map(onboard, range(2)))
     assert sorted(results) == [201, 409]
+

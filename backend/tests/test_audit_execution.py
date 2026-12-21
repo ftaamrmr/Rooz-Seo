@@ -8,13 +8,21 @@ import pytest
 from sqlmodel import Session
 
 from app.core.config import settings
-from app.models import Account, AuditReservation, Store, SubscriptionPlan
+from app.models import (
+    Account,
+    AccountMembership,
+    AuditReservation,
+    Store,
+    SubscriptionPlan,
+)
 from app.services import audit_execution
 from app.services.audit_execution import AuditExecutionError, RetryableAuditError
+from tests.utils.user import create_random_user
 
 
 @pytest.fixture
 def audit_reservation(db: Session) -> Generator[AuditReservation]:
+    owner = create_random_user(db)
     plan = SubscriptionPlan(
         id=f"test-{uuid.uuid4().hex[:24]}",
         name="Execution test",
@@ -34,6 +42,7 @@ def audit_reservation(db: Session) -> Generator[AuditReservation]:
     reservation = AuditReservation(
         account_id=account.id,
         store_id=store.id,
+        requested_by_user_id=owner.id,
         page_limit=3,
         status="reserved",
         approved_domain=store.domain,
@@ -44,6 +53,7 @@ def audit_reservation(db: Session) -> Generator[AuditReservation]:
     db.add(account)
     db.flush()
     db.add(store)
+    db.add(AccountMembership(account_id=account.id, user_id=owner.id, role="owner"))
     db.flush()
     db.add(reservation)
     db.commit()
@@ -56,6 +66,7 @@ def audit_reservation(db: Session) -> Generator[AuditReservation]:
     db.delete(account)
     db.flush()
     db.delete(plan)
+    db.delete(owner)
     db.commit()
 
 
@@ -253,3 +264,71 @@ def test_rejected_unleased_reservations_reach_terminal_state(
     assert audit_execution.acquire_audit_lease(audit_reservation.id) is None
     db.refresh(audit_reservation)
     assert audit_reservation.status == expected
+
+
+
+def test_request_budget_survives_retry_before_page_persistence(
+    audit_reservation: AuditReservation,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+    first = audit_execution.acquire_audit_lease(audit_reservation.id)
+    assert first is not None
+    url = "https://shop.example.com/"
+    audit_execution.charge_audit_request(first, url)
+    audit_execution.finish_audit(
+        first, failed=True, failure=RetryableAuditError("controlled failure")
+    )
+    db.refresh(audit_reservation)
+    audit_reservation.updated_at = datetime.now(UTC) - timedelta(hours=1)
+    db.add(audit_reservation)
+    db.commit()
+
+    assert audit_reservation.id in audit_execution.recover_expired_audit_leases()
+    second = audit_execution.acquire_audit_lease(audit_reservation.id)
+    assert second is not None
+    assert audit_execution._resume_state(audit_reservation.id)[2] == 1
+    with pytest.raises(AuditExecutionError, match="lease is no longer active"):
+        audit_execution.charge_audit_request(first, url)
+    audit_execution.charge_audit_request(second, url)
+    audit_execution.charge_audit_request(second, url)
+    with pytest.raises(AuditExecutionError, match="budget has been exhausted"):
+        audit_execution.charge_audit_request(second, url)
+    db.refresh(audit_reservation)
+    assert audit_reservation.requests_consumed == 3
+
+
+def test_missing_requester_cannot_acquire_lease(
+    audit_reservation: AuditReservation,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+    audit_reservation.requested_by_user_id = None
+    db.add(audit_reservation)
+    db.commit()
+    assert audit_execution.acquire_audit_lease(audit_reservation.id) is None
+    db.refresh(audit_reservation)
+    assert audit_reservation.last_error_type == "RequesterForbidden"
+
+
+def test_live_plan_reduction_blocks_next_request(
+    audit_reservation: AuditReservation,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+    execution = audit_execution.acquire_audit_lease(audit_reservation.id)
+    assert execution is not None
+    url = "https://shop.example.com/"
+    audit_execution.charge_audit_request(execution, url)
+    account = db.get(Account, audit_reservation.account_id)
+    assert account is not None
+    plan = db.get(SubscriptionPlan, account.plan_id)
+    assert plan is not None
+    plan.max_audit_pages = 1
+    db.add(plan)
+    db.commit()
+    with pytest.raises(AuditExecutionError, match="budget has been exhausted"):
+        audit_execution.charge_audit_request(execution, url)
