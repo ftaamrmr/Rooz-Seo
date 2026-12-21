@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     MAX_ACCOUNTS_PER_USER: int = Field(default=5, ge=1)
     AUDIT_RESERVATIONS_ENABLED: bool = False
     AUDIT_CRAWLING_ENABLED: bool = False
+    AUDIT_DISPATCH_ENABLED: bool = False
     AUDIT_MAX_PAGES_PER_RUN: int = Field(default=100, ge=1)
     AUDIT_MAX_CONCURRENT_PER_ACCOUNT: int = Field(default=1, ge=1)
     AUDIT_MAX_CONCURRENT_GLOBAL: int = Field(default=2, ge=1)
@@ -105,3 +106,11 @@ class Settings(BaseSettings):
 
 
 settings = Settings()  # type: ignore # ty: ignore[unused-ignore-comment]
+
+
+def audit_dispatch_enabled() -> bool:
+    return (
+        settings.AUDIT_RESERVATIONS_ENABLED
+        and settings.AUDIT_CRAWLING_ENABLED
+        and settings.AUDIT_DISPATCH_ENABLED
+    )

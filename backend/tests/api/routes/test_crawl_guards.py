@@ -111,11 +111,16 @@ def test_approval_and_audit_limits(
     assert client.post(url, headers=owner_headers, json=body).status_code == 409
     reservation = db.get(AuditReservation, uuid.UUID(first.json()["id"]))
     assert reservation is not None
+    assert reservation.execution_requested_at is None
     reservation.status = "completed"
     db.add(reservation)
     db.commit()
+    monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
+    monkeypatch.setattr(settings, "AUDIT_DISPATCH_ENABLED", True)
     second = client.post(url, headers=owner_headers, json=body)
     assert second.status_code == 201
+    queued = db.get(AuditReservation, uuid.UUID(second.json()["id"]))
+    assert queued is not None and queued.execution_requested_at is not None
     cancel_url = f"{url}/{second.json()['id']}"
     assert client.delete(cancel_url, headers=outsider_headers).status_code == 404
     assert client.delete(cancel_url, headers=owner_headers).status_code == 200
@@ -358,4 +363,3 @@ def test_onboarding_account_cap_handles_concurrency(
     with ThreadPoolExecutor(max_workers=2) as executor:
         results = list(executor.map(onboard, range(2)))
     assert sorted(results) == [201, 409]
-

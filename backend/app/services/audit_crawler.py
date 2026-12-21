@@ -3,6 +3,7 @@ import ssl
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from html.parser import HTMLParser
 from http.client import HTTPConnection, HTTPException, HTTPResponse, HTTPSConnection
 from time import monotonic
@@ -150,7 +151,10 @@ def _resolve_public_addresses(host: str, port: int) -> list[str]:
     addresses: list[str] = []
     for answer in answers:
         try:
-            address = validate_resolved_ip(answer[4][0])
+            raw_address = answer[4][0]
+            if not isinstance(raw_address, str):
+                raise ValueError("Unexpected DNS answer")
+            address = validate_resolved_ip(raw_address)
         except ValueError as exc:
             raise CrawlFetchError("UnsafeResolvedAddress") from exc
         if address not in addresses:
@@ -175,9 +179,7 @@ class _PinnedHTTPConnection(HTTPConnection):
 
     def connect(self) -> None:
         self._connection_guard()
-        self.sock = socket.create_connection(
-            (self._pinned_ip, self.port), self.timeout
-        )
+        self.sock = socket.create_connection((self._pinned_ip, self.port), self.timeout)
 
 
 class _PinnedHTTPSConnection(HTTPSConnection):
@@ -189,7 +191,8 @@ class _PinnedHTTPSConnection(HTTPSConnection):
         timeout: int,
         connection_guard: Callable[[], None],
     ) -> None:
-        super().__init__(host, port, timeout=timeout, context=ssl.create_default_context())
+        self._ssl_context = ssl.create_default_context()
+        super().__init__(host, port, timeout=timeout, context=self._ssl_context)
         self._pinned_ip = pinned_ip
         self._connection_guard = connection_guard
 
@@ -199,7 +202,7 @@ class _PinnedHTTPSConnection(HTTPSConnection):
             (self._pinned_ip, self.port), self.timeout
         )
         try:
-            self.sock = self._context.wrap_socket(
+            self.sock = self._ssl_context.wrap_socket(
                 raw_socket, server_hostname=self.host
             )
         except BaseException:
@@ -235,18 +238,21 @@ class SafeHTTPFetcher:
         length = response.getheader("Content-Length")
         if length:
             try:
-                if int(length) > settings.AUDIT_MAX_RESPONSE_BYTES:
-                    raise CrawlFetchError(
-                        "ResponseTooLarge",
-                        status_code=response.status,
-                        content_type=response.getheader("Content-Type"),
-                    )
+                declared_length = int(length)
+                if declared_length < 0:
+                    raise ValueError("Negative content length")
             except ValueError as exc:
                 raise CrawlFetchError(
                     "InvalidContentLength",
                     status_code=response.status,
                     content_type=response.getheader("Content-Type"),
                 ) from exc
+            if declared_length > settings.AUDIT_MAX_RESPONSE_BYTES:
+                raise CrawlFetchError(
+                    "ResponseTooLarge",
+                    status_code=response.status,
+                    content_type=response.getheader("Content-Type"),
+                )
 
         body = bytearray()
         while chunk := response.read(
@@ -338,7 +344,7 @@ class SafeHTTPFetcher:
                 connection, response = self._request(
                     current_url,
                     addresses[0],
-                    lambda url=current_url: connection_guard(url),
+                    partial(connection_guard, current_url),
                 )
                 location = response.getheader("Location")
                 if response.status in {301, 302, 303, 307, 308} and location:
@@ -427,9 +433,7 @@ def _crawl_url(value: str, current_url: str, domain: str) -> str | None:
     except (ValueError, CrawlFetchError):
         return None
     parsed = urlsplit(candidate)
-    return urlunsplit(
-        (parsed.scheme, parsed.netloc, parsed.path or "/", "", "")
-    )
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path or "/", "", ""))
 
 
 def _findings_for_page(
@@ -490,7 +494,10 @@ def _findings_for_page(
         except CrawlFetchError:
             findings.append(
                 CrawlFinding(
-                    url, "canonical_out_of_scope", "warning", "Canonical is not on the approved domain"
+                    url,
+                    "canonical_out_of_scope",
+                    "warning",
+                    "Canonical is not on the approved domain",
                 )
             )
         else:
@@ -507,12 +514,17 @@ def _findings_for_page(
             if normalized != url:
                 findings.append(
                     CrawlFinding(
-                        url, "canonical_mismatch", "info", f"Canonical points to {normalized}"
+                        url,
+                        "canonical_mismatch",
+                        "info",
+                        f"Canonical points to {normalized}",
                     )
                 )
     if parsed.robots_noindex:
         findings.append(
-            CrawlFinding(url, "robots_noindex", "info", "Page includes noindex directive")
+            CrawlFinding(
+                url, "robots_noindex", "info", "Page includes noindex directive"
+            )
         )
     return findings
 
@@ -584,7 +596,7 @@ def crawl_site(
             parsed = parse_html(page.body, page.content_type)
         pages.append((page, parsed))
         page_findings = _findings_for_page(
-        page.url, page.status_code, parsed, approved_domain
+            page.url, page.status_code, parsed, approved_domain
         )
         if page.error_type:
             page_findings.append(

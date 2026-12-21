@@ -2,7 +2,7 @@
 
 import { type Client, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { accountsCancelAuditReservationData, accountsCancelAuditReservationErrors, accountsCancelAuditReservationResponses, accountsCreateAuditReservationData, accountsCreateAuditReservationErrors, accountsCreateAuditReservationResponses, accountsCreateStoreData, accountsCreateStoreErrors, accountsCreateStoreResponses, accountsListAccountAuditLogsData, accountsListAccountAuditLogsErrors, accountsListAccountAuditLogsResponses, accountsListAccountsData, accountsListAccountsResponses, accountsListStoresData, accountsListStoresResponses, accountsOnboardAccountData, accountsOnboardAccountErrors, accountsOnboardAccountResponses, itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenResponses, platformAdminApproveStoreCrawlingData, platformAdminApproveStoreCrawlingErrors, platformAdminApproveStoreCrawlingResponses, platformAdminListAuditLogsData, platformAdminListAuditLogsErrors, platformAdminListAuditLogsResponses, platformAdminListErrorsData, platformAdminListErrorsErrors, platformAdminListErrorsResponses, platformAdminListJobsData, platformAdminListJobsErrors, platformAdminListJobsResponses, platformAdminListPlansData, platformAdminListPlansResponses, platformAdminListStoresData, platformAdminListStoresErrors, platformAdminListStoresResponses, platformAdminListUsersData, platformAdminListUsersErrors, platformAdminListUsersResponses, platformAdminRevokeStoreCrawlingApprovalData, platformAdminRevokeStoreCrawlingApprovalErrors, platformAdminRevokeStoreCrawlingApprovalResponses, platformAdminUpdatePlanData, platformAdminUpdatePlanErrors, platformAdminUpdatePlanResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
+import type { accountsCancelAuditReservationData, accountsCancelAuditReservationErrors, accountsCancelAuditReservationResponses, accountsCreateAuditReservationData, accountsCreateAuditReservationErrors, accountsCreateAuditReservationResponses, accountsCreateStoreData, accountsCreateStoreErrors, accountsCreateStoreResponses, accountsGetAuditResultsData, accountsGetAuditResultsErrors, accountsGetAuditResultsResponses, accountsListAccountAuditLogsData, accountsListAccountAuditLogsErrors, accountsListAccountAuditLogsResponses, accountsListAccountsData, accountsListAccountsResponses, accountsListAuditReservationsData, accountsListAuditReservationsErrors, accountsListAuditReservationsResponses, accountsListStoresData, accountsListStoresResponses, accountsOnboardAccountData, accountsOnboardAccountErrors, accountsOnboardAccountResponses, itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenResponses, platformAdminApproveStoreCrawlingData, platformAdminApproveStoreCrawlingErrors, platformAdminApproveStoreCrawlingResponses, platformAdminListAuditLogsData, platformAdminListAuditLogsErrors, platformAdminListAuditLogsResponses, platformAdminListErrorsData, platformAdminListErrorsErrors, platformAdminListErrorsResponses, platformAdminListJobsData, platformAdminListJobsErrors, platformAdminListJobsResponses, platformAdminListPlansData, platformAdminListPlansResponses, platformAdminListStoresData, platformAdminListStoresErrors, platformAdminListStoresResponses, platformAdminListUsersData, platformAdminListUsersErrors, platformAdminListUsersResponses, platformAdminRevokeStoreCrawlingApprovalData, platformAdminRevokeStoreCrawlingApprovalErrors, platformAdminRevokeStoreCrawlingApprovalResponses, platformAdminUpdatePlanData, platformAdminUpdatePlanErrors, platformAdminUpdatePlanResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -434,6 +434,18 @@ export class AccountsService {
     }
 
     /**
+     * List Audit Reservations
+     */
+    public static listAuditReservations<ThrowOnError extends boolean = true>(options: Options<accountsListAuditReservationsData, ThrowOnError>) {
+        return (options.client ?? client).get<accountsListAuditReservationsResponses, accountsListAuditReservationsErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/accounts/{account_id}/audit-reservations',
+            ...options
+        });
+    }
+
+    /**
      * Create Audit Reservation
      */
     public static createAuditReservation<ThrowOnError extends boolean = true>(options: Options<accountsCreateAuditReservationData, ThrowOnError>) {
@@ -457,6 +469,18 @@ export class AccountsService {
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/api/v1/accounts/{account_id}/audit-reservations/{reservation_id}',
+            ...options
+        });
+    }
+
+    /**
+     * Get Audit Results
+     */
+    public static getAuditResults<ThrowOnError extends boolean = true>(options: Options<accountsGetAuditResultsData, ThrowOnError>) {
+        return (options.client ?? client).get<accountsGetAuditResultsResponses, accountsGetAuditResultsErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/accounts/{account_id}/audit-reservations/{reservation_id}/results',
             ...options
         });
     }

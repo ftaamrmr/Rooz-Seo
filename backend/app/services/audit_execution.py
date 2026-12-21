@@ -52,7 +52,7 @@ class AuditExecution:
 def _requester_is_owner(session: Session, reservation: AuditReservation) -> bool:
     if reservation.requested_by_user_id is None:
         return False
-    return session.exec(
+    membership = session.exec(
         select(AccountMembership)
         .join(User, col(User.id) == col(AccountMembership.user_id))
         .where(
@@ -61,7 +61,8 @@ def _requester_is_owner(session: Session, reservation: AuditReservation) -> bool
             AccountMembership.role == "owner",
             col(User.is_active).is_(True),
         )
-    ).first() is not None
+    ).first()
+    return membership is not None
 
 
 def _approved_store(session: Session, reservation: AuditReservation) -> Store | None:
@@ -452,24 +453,23 @@ def recover_expired_audit_leases() -> list[uuid.UUID]:
         reservations = session.exec(
             select(AuditReservation)
             .where(
-                AuditReservation.execution_requested_at.is_not(None),
+                col(AuditReservation.execution_requested_at).is_not(None),
                 col(AuditReservation.status).in_(("reserved", "running", "failed")),
                 (
-                    (AuditReservation.status == "running")
+                    (col(AuditReservation.status) == "running")
                     & (
-                        (AuditReservation.lease_expires_at <= now)
-                        | AuditReservation.lease_expires_at.is_(None)
+                        (col(AuditReservation.lease_expires_at) <= now)
+                        | col(AuditReservation.lease_expires_at).is_(None)
                     )
                 )
                 | (
-                    (
-                        (AuditReservation.status == "reserved")
-                        | (
-                            (AuditReservation.status == "failed")
-                            & col(AuditReservation.retryable_failure).is_(True)
-                        )
-                    )
-                    & (AuditReservation.updated_at <= retry_cutoff)
+                    (col(AuditReservation.status) == "reserved")
+                    & (col(AuditReservation.updated_at) <= now - timedelta(seconds=30))
+                )
+                | (
+                    (col(AuditReservation.status) == "failed")
+                    & col(AuditReservation.retryable_failure).is_(True)
+                    & (col(AuditReservation.updated_at) <= retry_cutoff)
                 ),
             )
             .with_for_update(skip_locked=True)

@@ -1,7 +1,8 @@
 # Phase 2: audit execution hardening (development)
 
-This incremental change is based on draft PR #5. It does not enable crawling,
-schedule workers, publish jobs, integrate with Salla, or implement a merchant UI.
+This incremental development change is based on draft PR #5. It implements
+opt-in background dispatch, but does not enable crawling, integrate with Salla,
+or implement a merchant UI.
 
 - Request attempts are charged durably before DNS/network activity, including
   redirects. Failed attempts or worker crashes do not refund the budget.
@@ -17,14 +18,39 @@ schedule workers, publish jobs, integrate with Salla, or implement a merchant UI
 
 ## Validation and remaining release gates
 
-Keep both audit feature flags disabled in production. Run backend lint and
+Keep all three audit feature flags disabled in production. Run backend lint and
 full database-backed tests, migration upgrade/downgrade on disposable PostgreSQL,
 generated client regeneration and frontend/Compose CI before approval.
 No live crawling or production database access is necessary to run these tests.
 
-Remaining: complete task dispatch and durable scheduling, owner verification,
+Remaining: verify dispatch and scheduling end-to-end, owner verification,
 network isolation and hard wall-clock timeouts (socket idle timeouts alone are
 not sufficient), robots policy, redirect and DNS race regression tests, concurrent
 revocation/plan-change tests, merchant-facing report UI, deployment validation,
 and comprehensive secret/dependency/security scans. An in-flight socket cannot
 be instantly revoked; limits are rechecked before each new connection.
+
+
+## Opt-in dispatch architecture (not enabled)
+
+The existing authenticated owner reservation endpoint persists execution intent
+in the same transaction only when all three flags are true:
+`AUDIT_RESERVATIONS_ENABLED`, `AUDIT_CRAWLING_ENABLED`, and
+`AUDIT_DISPATCH_ENABLED`. They all default to false. The optional Compose
+`audits` profile contains one Celery Beat scheduler on the internal data network.
+Do not enable the profile or flags on a production or publicly accessible
+deployment yet. Backend, worker and scheduler share identical audit settings.
+
+When enabled in a future isolated test deployment, Beat runs recovery every
+15 seconds. Pending requests become eligible after a 30-second publish cooldown;
+explicitly retryable failures use the configured lease interval. A failed or
+lost broker publication does not remove database intent. A later poll can
+publish again, and database lease acquisition rejects duplicate deliveries.
+Expired running leases are terminal, never automatically restarted; strict
+lease validation remains required for every worker state transition.
+The task has a 930-second soft and a 960-second hard execution limit. This
+is an outer process limit, not a substitute for request-level wall-clock
+deadlines, robots policy, or outbound network isolation.
+
+Before testing, stop old workers and use only a disposable PostgreSQL/Redis
+environment with mock HTTP transport. No real store crawling is required.

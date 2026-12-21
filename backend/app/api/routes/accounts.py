@@ -336,7 +336,9 @@ def list_audit_reservations(
         session.exec(
             select(AuditReservation)
             .where(AuditReservation.account_id == account_id)
-            .order_by(col(AuditReservation.created_at).desc(), AuditReservation.id)
+            .order_by(
+                col(AuditReservation.created_at).desc(), col(AuditReservation.id)
+            )
             .offset(skip)
             .limit(limit)
         ).all()
@@ -365,12 +367,12 @@ def get_audit_results(
     pages = session.exec(
         select(AuditPage)
         .where(AuditPage.audit_reservation_id == reservation.id)
-        .order_by(col(AuditPage.fetched_at), AuditPage.id)
+        .order_by(col(AuditPage.fetched_at), col(AuditPage.id))
     ).all()
     findings = session.exec(
         select(AuditFinding)
         .where(AuditFinding.audit_reservation_id == reservation.id)
-        .order_by(col(AuditFinding.created_at), AuditFinding.id)
+        .order_by(col(AuditFinding.created_at), col(AuditFinding.id))
     ).all()
     return AuditResultsPublic(
         reservation_id=reservation.id,

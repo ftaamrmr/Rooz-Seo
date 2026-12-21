@@ -5,7 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import update
 from sqlmodel import Session, col, func, select
 
-from app.core.config import settings
+from app.core.config import audit_dispatch_enabled, settings
 from app.models import (
     Account,
     AccountMembership,
@@ -41,9 +41,9 @@ def reserve_audit(
         .where(
             col(AuditReservation.status) == "reserved",
             col(AuditReservation.created_at) <= cutoff,
-            AuditReservation.attempt_count == 0,
+            col(AuditReservation.attempt_count) == 0,
         )
-        .values(status="expired", updated_at=now)
+        .values(status="expired", updated_at=now, execution_requested_at=None)
     )
     account = session.exec(
         select(Account).where(Account.id == account_id).with_for_update()
@@ -164,6 +164,7 @@ def reserve_audit(
         page_limit=page_limit,
         status="reserved",
         approved_domain=store.domain,
+        execution_requested_at=now if audit_dispatch_enabled() else None,
         created_at=now,
         updated_at=now,
     )

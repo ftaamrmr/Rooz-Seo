@@ -1,5 +1,8 @@
 import uuid
 from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
 
 from sqlmodel import Session, select
 
@@ -40,3 +43,53 @@ def test_celery_signals_ignore_missing_task_ids() -> None:
     record_started_task(sender=None, task_id=None)
     record_finished_task(sender=None, task_id=None, state="SUCCESS")
     record_failed_task(sender=None, task_id=None, exception=None)
+
+
+def test_dispatch_tasks_are_registered_and_disabled_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.celery_app import celery_app
+    from app.core.config import settings
+    from app.tasks import audit
+
+    monkeypatch.setattr(settings, "AUDIT_DISPATCH_ENABLED", False)
+    execute = Mock()
+    recover = Mock()
+    monkeypatch.setattr(audit, "execute_audit", execute)
+    monkeypatch.setattr(audit, "recover_expired_audit_leases", recover)
+    audit.execute_audit_reservation(str(uuid.uuid4()))
+    assert audit.recover_expired_leases() == 0
+    execute.assert_not_called()
+    recover.assert_not_called()
+    assert "audit.execute_reservation" in celery_app.tasks
+    assert "audit.recover_expired_leases" in celery_app.tasks
+
+
+def test_dispatch_uses_reservation_ids_and_separate_flags(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.config import settings
+    from app.tasks import audit
+
+    for name in (
+        "AUDIT_DISPATCH_ENABLED",
+        "AUDIT_RESERVATIONS_ENABLED",
+        "AUDIT_CRAWLING_ENABLED",
+    ):
+        monkeypatch.setattr(settings, name, True)
+    reservation_id = uuid.uuid4()
+    execute = Mock()
+    recover = Mock(return_value=[reservation_id])
+    publish = Mock()
+    monkeypatch.setattr(audit, "execute_audit", execute)
+    monkeypatch.setattr(audit, "recover_expired_audit_leases", recover)
+    monkeypatch.setattr(audit.celery_app, "send_task", publish)
+    audit.execute_audit_reservation(str(reservation_id))
+    execute.assert_called_once_with(reservation_id)
+    assert audit.recover_expired_leases() == 1
+    publish.assert_called_once_with(
+        "audit.execute_reservation", args=[str(reservation_id)], retry=False
+    )
+    publish.side_effect = RuntimeError("broker unavailable")
+    with pytest.raises(RuntimeError, match="broker unavailable"):
+        audit.recover_expired_leases()

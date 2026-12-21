@@ -89,6 +89,36 @@ export type ApplicationErrorPublic = {
 };
 
 /**
+ * AuditFindingPublic
+ */
+export type AuditFindingPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Severity
+     */
+    severity: string;
+    /**
+     * Evidence
+     */
+    evidence: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
  * AuditLogPublic
  */
 export type AuditLogPublic = {
@@ -120,6 +150,64 @@ export type AuditLogPublic = {
      * Created At
      */
     created_at: string;
+};
+
+/**
+ * AuditPagePublic
+ */
+export type AuditPagePublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Status Code
+     */
+    status_code: number | null;
+    /**
+     * Content Type
+     */
+    content_type: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Meta Description
+     */
+    meta_description: string | null;
+    /**
+     * H1 Count
+     */
+    h1_count: number;
+    /**
+     * Canonical Url
+     */
+    canonical_url: string | null;
+    /**
+     * Robots Noindex
+     */
+    robots_noindex: boolean;
+    /**
+     * Response Bytes
+     */
+    response_bytes: number;
+    /**
+     * Request Count
+     */
+    request_count: number;
+    /**
+     * Error Type
+     */
+    error_type: string | null;
+    /**
+     * Fetched At
+     */
+    fetched_at: string;
 };
 
 /**
@@ -164,6 +252,28 @@ export type AuditReservationPublic = {
      * Created At
      */
     created_at: string;
+};
+
+/**
+ * AuditResultsPublic
+ */
+export type AuditResultsPublic = {
+    /**
+     * Reservation Id
+     */
+    reservation_id: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Pages
+     */
+    pages: Array<AuditPagePublic>;
+    /**
+     * Findings
+     */
+    findings: Array<AuditFindingPublic>;
 };
 
 /**
@@ -1371,6 +1481,47 @@ export type accountsListAccountAuditLogsResponses = {
 
 export type accountsListAccountAuditLogsResponse = accountsListAccountAuditLogsResponses[keyof accountsListAccountAuditLogsResponses];
 
+export type accountsListAuditReservationsData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/accounts/{account_id}/audit-reservations';
+};
+
+export type accountsListAuditReservationsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsListAuditReservationsError = accountsListAuditReservationsErrors[keyof accountsListAuditReservationsErrors];
+
+export type accountsListAuditReservationsResponses = {
+    /**
+     * Response Accounts-List Audit Reservations
+     *
+     * Successful Response
+     */
+    200: Array<AuditReservationPublic>;
+};
+
+export type accountsListAuditReservationsResponse = accountsListAuditReservationsResponses[keyof accountsListAuditReservationsResponses];
+
 export type accountsCreateAuditReservationData = {
     body: AuditReservationCreate;
     path: {
@@ -1434,6 +1585,40 @@ export type accountsCancelAuditReservationResponses = {
 };
 
 export type accountsCancelAuditReservationResponse = accountsCancelAuditReservationResponses[keyof accountsCancelAuditReservationResponses];
+
+export type accountsGetAuditResultsData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+        /**
+         * Reservation Id
+         */
+        reservation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{account_id}/audit-reservations/{reservation_id}/results';
+};
+
+export type accountsGetAuditResultsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsGetAuditResultsError = accountsGetAuditResultsErrors[keyof accountsGetAuditResultsErrors];
+
+export type accountsGetAuditResultsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditResultsPublic;
+};
+
+export type accountsGetAuditResultsResponse = accountsGetAuditResultsResponses[keyof accountsGetAuditResultsResponses];
 
 export type platformAdminListUsersData = {
     body?: never;

@@ -1,3 +1,15 @@
+x-audit-environment: &audit-environment
+  AUDIT_RESERVATIONS_ENABLED: ${AUDIT_RESERVATIONS_ENABLED:-false}
+  AUDIT_MAX_PAGES_PER_RUN: ${AUDIT_MAX_PAGES_PER_RUN:-100}
+  AUDIT_MAX_CONCURRENT_PER_ACCOUNT: ${AUDIT_MAX_CONCURRENT_PER_ACCOUNT:-1}
+  AUDIT_MAX_CONCURRENT_GLOBAL: ${AUDIT_MAX_CONCURRENT_GLOBAL:-2}
+  AUDIT_RESERVATION_TTL_SECONDS: ${AUDIT_RESERVATION_TTL_SECONDS:-900}
+  AUDIT_CRAWLING_ENABLED: ${AUDIT_CRAWLING_ENABLED:-false}
+  AUDIT_DISPATCH_ENABLED: ${AUDIT_DISPATCH_ENABLED:-false}
+  AUDIT_JOB_LEASE_SECONDS: ${AUDIT_JOB_LEASE_SECONDS:-120}
+  AUDIT_HTTP_TIMEOUT_SECONDS: ${AUDIT_HTTP_TIMEOUT_SECONDS:-10}
+  AUDIT_MAX_RESPONSE_BYTES: ${AUDIT_MAX_RESPONSE_BYTES:-2097152}
+
 services:
   db:
     image: postgres:18
@@ -48,6 +60,7 @@ services:
     expose:
       - "8000"
     environment:
+      <<: *audit-environment
       PROJECT_NAME: ${PROJECT_NAME:-Rooz SEO}
       FASTAPI_ENV: ${FASTAPI_ENV:-production}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
@@ -59,11 +72,6 @@ services:
       SIGNUP_RATE_LIMIT: ${SIGNUP_RATE_LIMIT:-5}
       SIGNUP_RATE_LIMIT_WINDOW_SECONDS: ${SIGNUP_RATE_LIMIT_WINDOW_SECONDS:-3600}
       MAX_ACCOUNTS_PER_USER: ${MAX_ACCOUNTS_PER_USER:-5}
-      AUDIT_RESERVATIONS_ENABLED: ${AUDIT_RESERVATIONS_ENABLED:-false}
-      AUDIT_MAX_PAGES_PER_RUN: ${AUDIT_MAX_PAGES_PER_RUN:-100}
-      AUDIT_MAX_CONCURRENT_PER_ACCOUNT: ${AUDIT_MAX_CONCURRENT_PER_ACCOUNT:-1}
-      AUDIT_MAX_CONCURRENT_GLOBAL: ${AUDIT_MAX_CONCURRENT_GLOBAL:-2}
-      AUDIT_RESERVATION_TTL_SECONDS: ${AUDIT_RESERVATION_TTL_SECONDS:-900}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_TLS: ${SMTP_TLS:-true}
@@ -107,7 +115,9 @@ services:
       redis:
         condition: service_healthy
     environment:
+      <<: *audit-environment
       PROJECT_NAME: ${PROJECT_NAME:-Rooz SEO}
+      FASTAPI_ENV: ${FASTAPI_ENV:-production}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
       FIRST_SUPERUSER: ${FIRST_SUPERUSER:?Set FIRST_SUPERUSER}
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?Set FIRST_SUPERUSER_PASSWORD}
@@ -115,6 +125,36 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
     networks:
       - default
+      - data
+
+  audit-scheduler:
+    profiles: ["audits"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    command:
+      - celery
+      - -A
+      - app.core.celery_app:celery_app
+      - beat
+      - --loglevel=INFO
+      - --schedule=/tmp/rooz-celerybeat-schedule
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *audit-environment
+      PROJECT_NAME: ${PROJECT_NAME:-Rooz SEO}
+      FASTAPI_ENV: ${FASTAPI_ENV:-production}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
+      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?Set FIRST_SUPERUSER}
+      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?Set FIRST_SUPERUSER_PASSWORD}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    networks:
       - data
 
 volumes:
