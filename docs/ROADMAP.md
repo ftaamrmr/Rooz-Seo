@@ -40,8 +40,11 @@
   All demo flags are disabled. Real SDK bootstrap, production ingress,
   deployment egress isolation, full catalog/plan quotas, key rotation,
   refresh and live demo-store tests are release gates in [SALLA-INTEGRATION.md](SALLA-INTEGRATION.md).
-- Add optional Google Search Console, GA4, and PageSpeed integrations with
-  explicit user consent, token encryption, and revocation.
+- Browser-only Search Console Queries CSV import provides measured
+  query-level opportunities, local analysis and a repair-plan download
+  without OAuth or backend uploads. See [SEARCH-OPPORTUNITIES.md](SEARCH-OPPORTUNITIES.md).
+  Live read-only Google Search Console, GA4 and PageSpeed integrations remain
+  future work, with explicit consent, token encryption and revocation.
 - Keep all providers replaceable through the integration interfaces.
 
 ## Phase 4 — Findings and GEO

@@ -593,3 +593,69 @@ test("AI copy is opt-in, product-scoped and editable without publishing", async 
   await expect(title).toHaveValue("Reviewed oud")
   expect(count).toBe(1)
 })
+
+test("Search opportunities use a local confirmed Queries CSV and clear when removed", async ({
+  page,
+}) => {
+  await mockAudit(page, [])
+  await page.route("**/salla/demo/**/products", (route) =>
+    route.fulfill({ status: 404, json: { detail: "Not found" } }),
+  )
+  await page.goto("/audits")
+  const panel = page.getByRole("region", { name: "Google search opportunities" })
+  await expect(panel).toBeVisible()
+  const input = panel.getByLabel("Choose Queries CSV")
+  await expect(input).toBeDisabled()
+  await panel.getByRole("checkbox").check()
+  await input.setInputFiles({
+    name: "Queries.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Top queries,Clicks,Impressions,CTR,Position\noud,1,100,1%,6\noud oil,2,80,2.5%,25\n=1+1,0,60,0%,10",
+    ),
+  })
+  await expect(panel.getByText("Imported report analyzed")).toBeVisible()
+  await expect(panel.getByText("oud", { exact: true })).toBeVisible()
+  await panel.getByLabel("Opportunity type").selectOption("snippet")
+  await expect(panel.getByText("oud oil", { exact: true })).toHaveCount(0)
+  const downloadPromise = page.waitForEvent("download")
+  await panel.getByRole("button", { name: "Download search opportunities" }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe("rooz-seo-search-opportunities.csv")
+  const filename = await download.path()
+  expect(filename).toBeTruthy()
+  const csv = await readFile(filename!, "utf8")
+  expect(csv).toContain('"oud"')
+  expect(csv).toContain('"\'=1+1"')
+  expect(csv).not.toContain('"oud oil"')
+  await panel.getByRole("button", { name: "Remove report" }).click()
+  await expect(panel.getByText("Imported report analyzed")).toHaveCount(0)
+  await expect(input).toBeDisabled()
+})
+
+test("Search opportunities reject wrong CSV and clear old data on failed replacement", async ({
+  page,
+}) => {
+  await mockAudit(page, [])
+  await page.route("**/salla/demo/**/products", (route) =>
+    route.fulfill({ status: 404, json: { detail: "Not found" } }),
+  )
+  await page.goto("/audits")
+  const panel = page.getByRole("region", { name: "Google search opportunities" })
+  await panel.getByRole("checkbox").check()
+  const input = panel.getByLabel("Choose Queries CSV")
+  await input.setInputFiles({
+    name: "Queries.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Top queries,Clicks,Impressions,CTR,Position\noud,1,100,1%,6"),
+  })
+  await expect(panel.getByText("Imported report analyzed")).toBeVisible()
+  await input.setInputFiles({
+    name: "Pages.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Top pages,Clicks,Impressions,CTR,Position\n/oud,1,100,1%,6"),
+  })
+  await expect(panel.getByRole("alert")).toBeVisible()
+  await expect(panel.getByText("Imported report analyzed")).toHaveCount(0)
+  await expect(panel.getByText("oud", { exact: true })).toHaveCount(0)
+})

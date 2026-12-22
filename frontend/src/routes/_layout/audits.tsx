@@ -13,6 +13,7 @@ import type { AuditResultsPublic } from "@/client"
 import { AuditComparison } from "@/components/Audits/AuditComparison"
 import { AuditReport } from "@/components/Audits/AuditReport"
 import { ProductAuditPanel } from "@/components/Audits/ProductAuditPanel"
+import { SearchOpportunityPanel } from "@/components/Audits/SearchOpportunityPanel"
 import { useLanguage } from "@/components/LanguageProvider"
 import {
   ApiRequestError,
@@ -116,6 +117,10 @@ function AuditsPage() {
           <ProductAuditPanel
             store={selectedStore}
             key={`products-${selectedStore.id}`}
+          />
+          <SearchOpportunityPanel
+            store={selectedStore}
+            key={`search-${selectedStore.account_id}-${selectedStore.id}`}
           />
         </>
       )}
