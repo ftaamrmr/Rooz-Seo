@@ -74,6 +74,11 @@
   review hints). No additional provider requests, artificial visibility score,
   robots.txt/header evaluation or LLM citation measurement. See
   [GEO-READINESS.md](GEO-READINESS.md).
+- Local competitor page benchmark compares imported Lighthouse navigation
+  reports, exposes measured lab performance/SEO values and recorded technical
+  review opportunities without fetching competitor pages or using paid APIs.
+  See [COMPETITOR-BENCHMARK.md](COMPETITOR-BENCHMARK.md). Live competitor/keyword
+  research and PageSpeed automation remain separate future integrations.
 - Do not present model-generated content as verified metrics.
 
 ## Phase 5 — Commercial operations

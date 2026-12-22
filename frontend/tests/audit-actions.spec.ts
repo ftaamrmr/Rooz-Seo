@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { lighthouseFixture } from "./benchmark-fixtures"
 import { expect, type Page, test } from "./fixtures"
 
 const accountId = "9be5dc21-4bb0-4843-8a47-1bf76a218a48"
@@ -756,4 +757,49 @@ test("GEO readiness does not imply positive results from old or empty evidence",
   await expect(
     geo.getByRole("button", { name: "View notes and repair steps" }),
   ).toHaveCount(0)
+})
+
+test("Competitor benchmark imports local reports, compares measurements and removes stale data", async ({
+  page,
+}) => {
+  await mockAudit(page, [])
+  await page.route("**/salla/demo/**/products", (route) =>
+    route.fulfill({ status: 404, json: { detail: "Not found" } }),
+  )
+  await page.goto("/audits")
+  const panel = page.getByRole("region", { name: "Competitor page benchmark" })
+  const storeReport = panel.getByLabel("Your store report")
+  const competitorReport = panel.getByLabel("Competitor report")
+  await expect(storeReport).toBeDisabled()
+  await panel.getByRole("checkbox").check()
+  await storeReport.setInputFiles({
+    name: "store.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(lighthouseFixture(store.domain))),
+  })
+  await expect(panel.getByText("Report read", { exact: true })).toHaveCount(1)
+  await competitorReport.setInputFiles({
+    name: "competitor.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(lighthouseFixture("competitor.example.com", true))),
+  })
+  await expect(panel.getByText("Comparison results")).toBeVisible()
+  await expect(panel.getByText(/Recorded test settings match/)).toBeVisible()
+  await expect(panel.getByText("Competitor passed this check in its imported report")).toBeVisible()
+  const downloadPromise = page.waitForEvent("download")
+  await panel.getByRole("button", { name: "Download benchmark plan" }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe("rooz-seo-competitor-benchmark.csv")
+  const filename = await download.path()
+  expect(filename).toBeTruthy()
+  expect(await readFile(filename!, "utf8")).toContain("Largest Contentful Paint (LCP)")
+  await competitorReport.setInputFiles({
+    name: "bad.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(lighthouseFixture(store.domain))),
+  })
+  await expect(panel.getByRole("alert")).toBeVisible()
+  await expect(panel.getByText("Comparison results")).toHaveCount(0)
+  await panel.getByRole("button", { name: "Remove both reports" }).click()
+  await expect(storeReport).toBeDisabled()
 })

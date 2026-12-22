@@ -12,6 +12,7 @@ import { useState } from "react"
 import type { AuditResultsPublic } from "@/client"
 import { AuditComparison } from "@/components/Audits/AuditComparison"
 import { AuditReport } from "@/components/Audits/AuditReport"
+import { CompetitorBenchmarkPanel } from "@/components/Audits/CompetitorBenchmarkPanel"
 import { ProductAuditPanel } from "@/components/Audits/ProductAuditPanel"
 import { SearchOpportunityPanel } from "@/components/Audits/SearchOpportunityPanel"
 import { useLanguage } from "@/components/LanguageProvider"
@@ -121,6 +122,10 @@ function AuditsPage() {
           <SearchOpportunityPanel
             store={selectedStore}
             key={`search-${selectedStore.account_id}-${selectedStore.id}`}
+          />
+          <CompetitorBenchmarkPanel
+            store={selectedStore}
+            key={`benchmark-${selectedStore.account_id}-${selectedStore.id}`}
           />
         </>
       )}
