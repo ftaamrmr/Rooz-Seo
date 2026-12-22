@@ -12,6 +12,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     DateTime,
+    ForeignKey,
     Index,
     Text,
     UniqueConstraint,
@@ -289,6 +290,10 @@ class SallaInstallation(SQLModel, table=True):
     __table_args__ = (
         CheckConstraint("merchant_id > 0", name="ck_salla_installation_merchant"),
         CheckConstraint(
+            "last_link_attempt_epoch IS NULL OR last_link_attempt_epoch >= 0",
+            name="ck_salla_installation_attempt",
+        ),
+        CheckConstraint(
             "(status = 'pending' AND key_id IS NOT NULL AND ciphertext IS NOT NULL "
             "AND expires_at IS NOT NULL AND expires_at > 0) OR "
             "(status = 'revoked' AND key_id IS NULL AND ciphertext IS NULL "
@@ -307,6 +312,33 @@ class SallaInstallation(SQLModel, table=True):
         default=None, sa_column=Column(BigInteger, nullable=True)
     )
     updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    last_link_attempt_epoch: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+
+
+class SallaStoreLink(SQLModel, table=True):
+    """Unique merchant-to-store association, not a crawl approval or a plan."""
+
+    __tablename__ = "sallastorelink"
+    __table_args__ = (UniqueConstraint("store_id", name="uq_salla_link_store"),)
+
+    merchant_id: int = Field(
+        sa_column=Column(
+            BigInteger,
+            ForeignKey("sallainstallation.merchant_id", ondelete="CASCADE"),
+            primary_key=True,
+        )
+    )
+    store_id: uuid.UUID = Field(foreign_key="store.id", ondelete="CASCADE")
+    verified_domain: str = Field(max_length=253)
+    linked_by_user_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
+    linked_at: datetime = Field(
         default_factory=get_datetime_utc,
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )

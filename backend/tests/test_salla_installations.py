@@ -129,3 +129,70 @@ def test_database_rejects_pending_without_ciphertext(
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
+
+
+def test_postgres_link_constraint_and_revocation(db: Session, merchant_id: int) -> None:
+    """Exercise the real migrated table and row-lock flow in CI."""
+    import uuid
+    from datetime import timedelta
+
+    from app.models import (
+        Account,
+        AccountMembership,
+        SallaStoreLink,
+        Store,
+        User,
+        get_datetime_utc,
+    )
+    from app.services.salla_identity import SallaIdentity
+    from app.services.salla_links import SallaLinkError, begin_link, finish_link
+
+    account = Account(name="Link migration test")
+    owner = User(email=f"{uuid.uuid4()}@example.com", hashed_password="synthetic")
+    store = Store(
+        account_id=account.id,
+        name="Link migration test",
+        domain="demo.example.com",
+    )
+    account_id, user_id, store_id = account.id, owner.id, store.id
+    try:
+        db.add_all([account, owner])
+        db.commit()
+        db.add_all(
+            [
+                store,
+                AccountMembership(account_id=account_id, user_id=user_id, role="owner"),
+            ]
+        )
+        db.commit()
+        stage(db, merchant_id)
+        db.commit()
+        row = db.get_one(SallaInstallation, merchant_id)
+        row.expires_at = int(get_datetime_utc().timestamp()) + 600
+        db.add(row)
+        db.commit()
+        attempt = begin_link(
+            db,
+            account_id=account_id,
+            user_id=user_id,
+            store_id=store_id,
+            merchant_id=merchant_id,
+        )
+        proof = SallaIdentity(
+            merchant_id, 42, store.domain, get_datetime_utc() + timedelta(minutes=2)
+        )
+        finish_link(db, attempt, proof)
+        db.commit()
+        assert db.get_one(SallaStoreLink, merchant_id).store_id == store_id
+        stage(db, merchant_id, uninstall=True)
+        db.commit()
+        with pytest.raises(SallaLinkError):
+            finish_link(db, attempt, proof)
+    finally:
+        db.rollback()
+        db.exec(
+            delete(SallaStoreLink).where(col(SallaStoreLink.merchant_id) == merchant_id)
+        )
+        db.exec(delete(Account).where(col(Account.id) == account_id))
+        db.exec(delete(User).where(col(User.id) == user_id))
+        db.commit()

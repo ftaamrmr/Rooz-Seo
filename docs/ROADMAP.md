@@ -33,9 +33,11 @@
 - Follow Salla Easy Mode for public marketplace apps. Offline signature and
   lifecycle parsing, encrypted pending storage and revocation tombstones are
   implemented. Fixed-host Salla identity verification is implemented with
-  mocked transport tests. Verified ingress, session/local-owner linking,
-  egress isolation, product sync, key management, and live demo-store
-  tests are release gates in [SALLA-INTEGRATION.md](SALLA-INTEGRATION.md).
+  mocked transport tests. A disabled-by-default single-merchant signed
+  demo ingress, durable owner-checked linking foundation and offline
+  product-page checks are implemented. Session/link endpoint activation,
+  production ingress, egress isolation, product sync, key management and
+  live demo-store tests are release gates in [SALLA-INTEGRATION.md](SALLA-INTEGRATION.md).
 - Add optional Google Search Console, GA4, and PageSpeed integrations with
   explicit user consent, token encryption, and revocation.
 - Keep all providers replaceable through the integration interfaces.
@@ -43,7 +45,8 @@
 ## Phase 4 — Findings and GEO
 
 - The technical audit workspace includes deterministic page-level advice.
-  Add Salla product findings, richer reports and GEO-specific evidence next.
+  Offline Salla product-page findings are implemented; integrate real sync,
+  richer reports and GEO-specific evidence next.
 - Introduce AI provider adapters only after deterministic evidence pipelines,
   data-minimization rules, and prompt/output safety controls are defined.
 - Do not present model-generated content as verified metrics.

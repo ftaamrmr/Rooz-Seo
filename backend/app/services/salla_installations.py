@@ -1,13 +1,17 @@
 """Durable, conservative staging of authenticated Salla lifecycle messages.
 
-No HTTP endpoint or tenant-linking operation invokes this service yet.
+Only the opt-in, single-merchant demo ingress may invoke this service.
 """
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import Session, col
 
 from app.models import SallaInstallation, get_datetime_utc
-from app.services.salla_events import SallaAuthorization, verify_lifecycle_event
+from app.services.salla_events import (
+    SallaAuthorization,
+    SallaEventError,
+    verify_lifecycle_event,
+)
 from app.services.salla_vault import SallaCredentialVault
 
 
@@ -20,6 +24,7 @@ def stage_signed_event(
     secret: bytes,
     now_epoch: int,
     vault: SallaCredentialVault,
+    expected_merchant_id: int | None = None,
 ) -> None:
     """Stage one verified event inside the caller's transaction.
 
@@ -35,6 +40,8 @@ def stage_signed_event(
         secret=secret,
         now_epoch=now_epoch,
     )
+    if expected_merchant_id is not None and event.merchant_id != expected_merchant_id:
+        raise SallaEventError("Merchant not permitted")
     now = get_datetime_utc()
     if isinstance(event, SallaAuthorization):
         encrypted = vault.encrypt(event)

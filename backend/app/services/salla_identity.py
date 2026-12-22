@@ -1,4 +1,4 @@
-"""Server-side Salla identity proof; no endpoint invokes this module yet."""
+"""Server-side Salla identity proof for the gated demo link flow."""
 
 import json
 import socket
