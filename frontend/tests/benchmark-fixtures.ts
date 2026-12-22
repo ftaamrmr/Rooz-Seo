@@ -10,7 +10,11 @@ export function lighthouseFixture(host: string, competitor = false) {
       gatherMode: "navigation",
       formFactor: "mobile",
       throttlingMethod: "simulate",
-      throttling: { rttMs: 150, throughputKbps: 1600, cpuSlowdownMultiplier: 4 },
+      throttling: {
+        rttMs: 150,
+        throughputKbps: 1600,
+        cpuSlowdownMultiplier: 4,
+      },
       screenEmulation: {
         mobile: true,
         width: 360,

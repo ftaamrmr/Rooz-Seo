@@ -781,18 +781,24 @@ test("Competitor benchmark imports local reports, compares measurements and remo
   await competitorReport.setInputFiles({
     name: "competitor.json",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(lighthouseFixture("competitor.example.com", true))),
+    buffer: Buffer.from(
+      JSON.stringify(lighthouseFixture("competitor.example.com", true)),
+    ),
   })
   await expect(panel.getByText("Comparison results")).toBeVisible()
   await expect(panel.getByText(/Recorded test settings match/)).toBeVisible()
-  await expect(panel.getByText("Competitor passed this check in its imported report")).toBeVisible()
+  await expect(
+    panel.getByText("Competitor passed this check in its imported report"),
+  ).toBeVisible()
   const downloadPromise = page.waitForEvent("download")
   await panel.getByRole("button", { name: "Download benchmark plan" }).click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe("rooz-seo-competitor-benchmark.csv")
   const filename = await download.path()
   expect(filename).toBeTruthy()
-  expect(await readFile(filename!, "utf8")).toContain("Largest Contentful Paint (LCP)")
+  expect(await readFile(filename!, "utf8")).toContain(
+    "Largest Contentful Paint (LCP)",
+  )
   await competitorReport.setInputFiles({
     name: "bad.json",
     mimeType: "application/json",

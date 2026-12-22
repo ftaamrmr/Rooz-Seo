@@ -82,7 +82,9 @@ function publicUrl(raw: unknown): URL {
       url.port ||
       url.search ||
       url.hash ||
-      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/u.test(hostname) ||
+      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/u.test(
+        hostname,
+      ) ||
       /\.(?:local|internal|localhost|test|invalid)$/u.test(hostname)
     ) {
       throw new BenchmarkImportError("domain")
@@ -133,8 +135,7 @@ function conditions(settings: Record<string, unknown>): string | null {
     "deviceScaleFactor",
   ])
   if (
-    !screen ||
-    screen.disabled !== false ||
+    screen?.disabled !== false ||
     typeof screen.mobile !== "boolean" ||
     !screenValues ||
     !throttleValues ||
@@ -178,7 +179,8 @@ export function parseBenchmarkReport(
   const collectedAt = report.fetchTime
   if (
     !settings ||
-    (settings.gatherMode !== undefined && settings.gatherMode !== "navigation") ||
+    (settings.gatherMode !== undefined &&
+      settings.gatherMode !== "navigation") ||
     typeof version !== "string" ||
     !/^\d{1,3}\.\d{1,3}\.\d{1,3}(?:-[a-z0-9.-]{1,32})?$/iu.test(version) ||
     typeof collectedAt !== "string" ||
@@ -201,7 +203,10 @@ export function parseBenchmarkReport(
   if (role === "store" && baseHost(final.hostname) !== baseHost(storeHost)) {
     throw new BenchmarkImportError("domain")
   }
-  if (role === "competitor" && baseHost(final.hostname) === baseHost(storeHost)) {
+  if (
+    role === "competitor" &&
+    baseHost(final.hostname) === baseHost(storeHost)
+  ) {
     throw new BenchmarkImportError("same")
   }
   const categories = object(report.categories)
@@ -216,17 +221,19 @@ export function parseBenchmarkReport(
     const unit = metricUnits[key]
     if (!unit) continue
     const audit = object(audits[key])
-    if (audit?.scoreDisplayMode !== "numeric" || audit.numericUnit !== unit) continue
-    const value = finite(audit.numericValue, unit === "unitless" ? 100 : 600_000)
+    if (audit?.scoreDisplayMode !== "numeric" || audit.numericUnit !== unit)
+      continue
+    const value = finite(
+      audit.numericValue,
+      unit === "unitless" ? 100 : 600_000,
+    )
     if (value !== null) metrics[key] = value
   }
   const reviews: BenchmarkReport["reviews"] = {}
   for (const key of reviewKeys) {
     const audit = object(audits[key])
-    if (
-      audit?.scoreDisplayMode !== "binary" ||
-      finite(audit.score, 1) === null
-    ) continue
+    if (audit?.scoreDisplayMode !== "binary" || finite(audit.score, 1) === null)
+      continue
     // A partial numeric value in an allegedly binary audit is not a pass.
     if (audit.score === 0 || audit.score === 1) {
       reviews[key] = audit.score === 1 ? "pass" : "review"
@@ -243,7 +250,9 @@ export function parseBenchmarkReport(
     device,
     source: wrapped ? "pagespeed" : "lighthouse",
     conditions: conditions(settings),
-    warningCount: Array.isArray(report.runWarnings) ? report.runWarnings.length : null,
+    warningCount: Array.isArray(report.runWarnings)
+      ? report.runWarnings.length
+      : null,
     metrics,
     reviews,
   }
@@ -260,7 +269,9 @@ export function benchmarkComparison(
     store.warningCount === 0 &&
     competitor.warningCount === 0
   const withinWeek =
-    Math.abs(Date.parse(store.collectedAt) - Date.parse(competitor.collectedAt)) <=
+    Math.abs(
+      Date.parse(store.collectedAt) - Date.parse(competitor.collectedAt),
+    ) <=
     7 * 24 * 60 * 60 * 1000
   const comparable =
     sameVersionDevice &&
@@ -270,9 +281,7 @@ export function benchmarkComparison(
   const metrics = metricKeys.flatMap((key) => {
     const own = store.metrics[key]
     const other = competitor.metrics[key]
-    return own === undefined && other === undefined
-      ? []
-      : [{ key, own, other }]
+    return own === undefined && other === undefined ? [] : [{ key, own, other }]
   })
   const opportunities = reviewKeys
     .filter((key) => store.reviews[key] === "review")
