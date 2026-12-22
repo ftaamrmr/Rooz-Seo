@@ -9,6 +9,11 @@ const copy = {
   ar: {
     heading: "فحص منتجات سلة",
     demo: "تجريبي — أول صفحة فقط",
+    expanded: "تجريبي — حتى 60 منتجًا",
+    pages: "الصفحات المقروءة",
+    reportedPages: "إجمالي الصفحات المبلّغ عنه",
+    boundedScope: "عينة متعددة الصفحات",
+    allReportedScope: "قُرئت جميع الصفحات التي أبلغت عنها سلة في هذا الفحص",
     description: "تحقق من أوصاف المنتجات وعناوينها وصورها. لن يُعدّل أي منتج.",
     start: "افحص المنتجات",
     again: "إعادة الفحص",
@@ -45,6 +50,7 @@ const copy = {
       missing_seo_description: "وصف SEO مفقود",
       missing_image_alt: "نص بديل مفقود",
       duplicate_seo_title_on_page: "عنوان SEO متكرر في العينة",
+      duplicate_seo_title_in_sample: "عنوان SEO متكرر في العينة",
     },
     noFindings: "لم يُكتشف خلل من الفحوص المتاحة في هذه العينة.",
     product: "معرّف المنتج",
@@ -58,11 +64,18 @@ const copy = {
       missing_image_alt: "أضف نصوصًا بديلة وصفية للصور.",
       duplicate_seo_title_on_page:
         "ميّز عنوان SEO عن المنتجات الأخرى في هذه العينة.",
+      duplicate_seo_title_in_sample:
+        "ميّز عنوان SEO عن المنتجات الأخرى في هذه العينة.",
     },
   },
   en: {
     heading: "Salla product audit",
     demo: "Demo — first page only",
+    expanded: "Demo — up to 60 products",
+    pages: "Pages read",
+    reportedPages: "Reported total pages",
+    boundedScope: "Multi-page sample",
+    allReportedScope: "All pages reported by Salla were read in this inspection",
     description:
       "Check product descriptions, search titles and images. No products are modified.",
     start: "Inspect products",
@@ -101,6 +114,7 @@ const copy = {
       missing_seo_description: "Missing SEO description",
       missing_image_alt: "Missing image alt text",
       duplicate_seo_title_on_page: "Duplicate SEO title in sample",
+      duplicate_seo_title_in_sample: "Duplicate SEO title in sample",
     },
     noFindings: "The available checks found no issues in this sample.",
     product: "Product ID",
@@ -116,16 +130,22 @@ const copy = {
       missing_image_alt: "Add descriptive alternative text to product images.",
       duplicate_seo_title_on_page:
         "Distinguish the SEO title from other products in this sample.",
+      duplicate_seo_title_in_sample:
+        "Distinguish the SEO title from other products in this sample.",
     },
   },
 } as const
 
 type FindingCode = keyof typeof copy.en.codes
 interface ProductSnapshot {
+  page_limit?: number
   last_attempt_at: string | null
   last_success_at: string | null
   evidence: {
-    scope: "first_page"
+    scope: "first_page" | "bounded_pages"
+    inspected_pages?: number
+    total_pages?: number
+    all_reported_pages_read?: boolean
     inspected_products: number
     reported_total_products: number
     incomplete_product_ids: string[]
@@ -171,6 +191,12 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
   const data = report.data
   if (!data) return null
   const evidence = data.evidence
+  let scopeLabel: string = c.sampleScope
+  if (evidence?.scope === "bounded_pages") {
+    scopeLabel = evidence.all_reported_pages_read
+      ? c.allReportedScope
+      : c.boundedScope
+  }
   const names = new Map(
     evidence?.product_names.map((p) => [p.product_id, p.name]),
   )
@@ -197,6 +223,8 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
         c.recordedAt,
         c.sampleCount,
         c.reportedCount,
+        c.pages,
+        c.reportedPages,
         c.product,
         c.name,
         c.issue,
@@ -208,10 +236,12 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
     for (const [productId, findings] of productGroups) {
       for (const finding of findings) {
         rows.push([
-          c.sampleScope,
+          scopeLabel,
           data.last_success_at ?? "",
           evidence.inspected_products,
           evidence.reported_total_products,
+          evidence.inspected_pages ?? 1,
+          evidence.total_pages ?? "",
           productId,
           names.get(productId) ?? "",
           c.issueNames[finding.code] ?? finding.code,
@@ -224,10 +254,12 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
     for (const productId of incomplete) {
       if (!byProduct.has(productId))
         rows.push([
-          c.sampleScope,
+          scopeLabel,
           data.last_success_at ?? "",
           evidence.inspected_products,
           evidence.reported_total_products,
+          evidence.inspected_pages ?? 1,
+          evidence.total_pages ?? "",
           productId,
           names.get(productId) ?? "",
           c.incompleteRecord,
@@ -261,7 +293,7 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
           </div>
           <h2 className="text-lg font-semibold">{c.heading}</h2>
           <p className="mt-1 text-xs font-medium text-muted-foreground">
-            {c.demo}
+            {(data.page_limit ?? 1) > 1 ? c.expanded : c.demo}
           </p>
           <p className="mt-2 text-sm text-muted-foreground">{c.description}</p>
         </div>
@@ -293,6 +325,12 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
             <p className="font-medium">
               {c.inspected} {evidence.inspected_products} {c.of}{" "}
               {evidence.reported_total_products} {c.reported}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {scopeLabel}
+              {evidence.scope === "bounded_pages" &&
+                (evidence.total_pages ?? 0) > 0 &&
+                ` · ${c.pages}: ${number.format(evidence.inspected_pages ?? 1)} / ${number.format(evidence.total_pages ?? 0)}`}
             </p>
             {data.last_success_at && (
               <p className="mt-1 text-xs text-muted-foreground">

@@ -60,7 +60,7 @@ def test_timeout_and_child_error_are_redacted() -> None:
             DeadlineProductTransport().first_page("synthetic-secret")
 
 
-def test_worker_only_reads_first_fixed_product_page() -> None:
+def test_worker_default_reads_first_fixed_product_page() -> None:
     payload = json.dumps(
         {"endpoint": "products", "token": "synthetic", "app_id": None}
     ).encode()
@@ -85,7 +85,11 @@ def test_worker_only_reads_first_fixed_product_page() -> None:
         b'{"endpoint":"https://example.com","token":"synthetic","app_id":null}',
         b'{"endpoint":"products","token":"synthetic","app_id":1}',
         b'{"endpoint":"products","token":"bad\\nheader","app_id":null}',
-        b'{"endpoint":"products","token":"synthetic","app_id":null,"page":2}',
+        b'{"endpoint":"products","token":"synthetic","app_id":null,"page":4}',
+        b'{"endpoint":"products","token":"synthetic","app_id":null,"page":true}',
+        b'{"endpoint":"products","token":"synthetic","app_id":null,"page":"2"}',
+        b'{"endpoint":"products","token":"synthetic","app_id":null,"page":0}',
+        b'{"endpoint":"userinfo","token":"synthetic","app_id":null,"page":2}',
     ],
 )
 def test_worker_rejects_unapproved_requests(payload: bytes) -> None:
@@ -108,3 +112,31 @@ def test_real_child_rejects_bad_input_without_network() -> None:
     )
     assert result.returncode == 1
     assert result.stdout == b"" and result.stderr == b""
+
+
+@pytest.mark.parametrize("number", [2, 3])
+def test_worker_reads_only_numbered_fixed_pages(number: int) -> None:
+    with patch(
+        "app.services.salla_remote_worker._pinned_json_request", return_value=b"{}"
+    ) as request:
+        payload = json.dumps(
+            {
+                "endpoint": "products",
+                "token": "synthetic",
+                "app_id": None,
+                "page": number,
+            }
+        ).encode()
+        assert perform_request(payload) == b"{}"
+        assert request.call_args.args[:3] == (
+            "api.salla.dev",
+            f"/admin/v2/products?page={number}&per_page=20",
+            "GET",
+        )
+
+
+def test_parent_rejects_out_of_range_page() -> None:
+    with patch("app.services.salla_remote.subprocess.run") as runner:
+        with pytest.raises(SallaIdentityError):
+            DeadlineProductTransport().page("synthetic", 4)
+        runner.assert_not_called()

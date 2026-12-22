@@ -331,3 +331,62 @@ test("Comparison does not infer a fix from an empty or non-overlapping page", as
     panel.getByText("Findings no longer observed", { exact: true }),
   ).toHaveCount(0)
 })
+
+test("Expanded product inspection reports page coverage and exports sample findings", async ({
+  page,
+}) => {
+  await mockAudit(page, [])
+  await page.route(
+    `**/salla/demo/accounts/${accountId}/stores/${storeId}/products`,
+    (route) =>
+      route.fulfill({
+        json: {
+          page_limit: 3,
+          last_attempt_at: date,
+          last_success_at: date,
+          evidence: {
+            scope: "bounded_pages",
+            inspected_pages: 3,
+            total_pages: 4,
+            all_reported_pages_read: false,
+            inspected_products: 60,
+            reported_total_products: 75,
+            incomplete_product_ids: [],
+            product_names: [{ product_id: "555", name: "Oud" }],
+            findings: [
+              {
+                product_id: "555",
+                code: "duplicate_seo_title_in_sample",
+                affected_count: 2,
+              },
+            ],
+          },
+        },
+      }),
+  )
+  await page.goto("/audits")
+  const panel = page.getByRole("region", { name: "Salla product audit" })
+  await expect(panel.getByText("Demo — up to 60 products")).toBeVisible()
+  await expect(
+    panel.getByText("Multi-page sample · Pages read: 3 / 4"),
+  ).toBeVisible()
+  await expect(
+    panel.getByText(
+      "Distinguish the SEO title from other products in this sample.",
+    ),
+  ).toBeVisible()
+  await expect(
+    panel.getByText("All pages reported by Salla were read in this inspection"),
+  ).toHaveCount(0)
+  const pending = page.waitForEvent("download")
+  await panel
+    .getByRole("button", { name: "Download product repair plan CSV" })
+    .click()
+  const download = await pending
+  const csv = await readFile((await download.path())!, "utf8")
+  expect(csv).toContain('"Multi-page sample"')
+  expect(csv).toContain('"Pages read","Reported total pages"')
+  expect(csv).toContain('"60","75","3","4"')
+  expect(csv).toContain('"Duplicate SEO title in sample"')
+  expect(csv).not.toContain('"First-page sample only"')
+})

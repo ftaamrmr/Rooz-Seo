@@ -7,12 +7,15 @@ indexability claim or catalog-wide duplicate count is inferred.
 import json
 import unicodedata
 from collections import defaultdict
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Literal
 
 MAX_PRODUCT_PAGE_BYTES = 2 * 1024 * 1024
 MAX_PRODUCTS_PER_PAGE = 50
+DEMO_PRODUCTS_PER_PAGE = 20
+MAX_DEMO_PAGES = 3
 MAX_IMAGES_PER_PRODUCT = 200
 MAX_FIELD_LENGTH = 64 * 1024
 
@@ -22,6 +25,7 @@ type FindingCode = Literal[
     "missing_seo_description",
     "missing_image_alt",
     "duplicate_seo_title_on_page",
+    "duplicate_seo_title_in_sample",
 ]
 
 
@@ -45,6 +49,21 @@ class ProductPageAudit:
     incomplete_product_ids: tuple[int, ...]
     findings: tuple[ProductFinding, ...]
     product_names: tuple[tuple[int, str], ...] = ()
+    per_page: int = 0
+    product_ids: tuple[int, ...] = ()
+    normalized_titles: tuple[tuple[str, int], ...] = field(default=(), repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class ProductCatalogAudit:
+    inspected_pages: int
+    total_pages: int
+    reported_total_products: int
+    inspected_products: int
+    all_reported_pages_read: bool
+    incomplete_product_ids: tuple[int, ...]
+    findings: tuple[ProductFinding, ...]
+    product_names: tuple[tuple[int, str], ...]
 
 
 class _VisibleText(HTMLParser):
@@ -221,9 +240,85 @@ def audit_product_page(raw: bytes, *, requested_page: int) -> ProductPageAudit:
             inspected_products=len(product_ids),
             incomplete_product_ids=tuple(sorted(incomplete)),
             product_names=tuple(sorted(product_names.items())),
+            per_page=per_page,
+            product_ids=tuple(sorted(product_ids)),
+            normalized_titles=tuple(
+                (title, product_id)
+                for title, ids in titles.items()
+                for product_id in ids
+            ),
             findings=tuple(
                 sorted(findings, key=lambda finding: (finding.product_id, finding.code))
             ),
         )
     except ValueError, RecursionError:
         raise SallaProductError("Invalid product response") from None
+
+
+def audit_product_catalog(fetch_page: Callable[[int], bytes]) -> ProductCatalogAudit:
+    """Read at most three numbered pages. Publish nothing on inconsistent data.
+
+    The provider can change between requests: coverage reflects only its
+    reported pagination in this run, not a transactional catalog snapshot.
+    """
+    pages: list[ProductPageAudit] = []
+    seen: set[int] = set()
+    titles: dict[str, list[int]] = defaultdict(list)
+    for number in range(1, MAX_DEMO_PAGES + 1):
+        page = audit_product_page(fetch_page(number), requested_page=number)
+        if (
+            page.per_page != DEMO_PRODUCTS_PER_PAGE
+            or page.inspected_products
+            != min(
+                DEMO_PRODUCTS_PER_PAGE,
+                max(0, page.reported_total_products - (number - 1) * page.per_page),
+            )
+            or seen.intersection(page.product_ids)
+            or (
+                pages
+                and (
+                    page.reported_total_products != pages[0].reported_total_products
+                    or page.total_pages != pages[0].total_pages
+                )
+            )
+        ):
+            raise SallaProductError("Inconsistent product pagination")
+        seen.update(page.product_ids)
+        pages.append(page)
+        for title, product_id in page.normalized_titles:
+            titles[title].append(product_id)
+        if number >= page.total_pages:
+            break
+
+    findings = [
+        finding
+        for page in pages
+        for finding in page.findings
+        if finding.code != "duplicate_seo_title_on_page"
+    ]
+    for ids in titles.values():
+        if len(ids) > 1:
+            findings.extend(
+                ProductFinding(product_id, "duplicate_seo_title_in_sample", len(ids))
+                for product_id in ids
+            )
+    return ProductCatalogAudit(
+        inspected_pages=len(pages),
+        total_pages=pages[0].total_pages,
+        reported_total_products=pages[0].reported_total_products,
+        inspected_products=len(seen),
+        all_reported_pages_read=len(pages) >= pages[0].total_pages,
+        incomplete_product_ids=tuple(
+            sorted(
+                product_id
+                for page in pages
+                for product_id in page.incomplete_product_ids
+            )
+        ),
+        product_names=tuple(
+            sorted(name for page in pages for name in page.product_names)
+        ),
+        findings=tuple(
+            sorted(findings, key=lambda finding: (finding.product_id, finding.code))
+        ),
+    )

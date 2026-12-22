@@ -18,24 +18,38 @@ from app.services.salla_identity import (
     _positive_id,
     _valid_token,
 )
-from app.services.salla_products import MAX_PRODUCT_PAGE_BYTES
+from app.services.salla_products import MAX_DEMO_PAGES, MAX_PRODUCT_PAGE_BYTES
 
 type RemoteEndpoint = Literal["userinfo", "introspect", "products"]
 HARD_TIMEOUT_SECONDS = 12
-DEMO_PRODUCTS_PER_PAGE = 20
 MAX_REMOTE_REQUEST_BYTES = 20 * 1024
 IDENTITY_RESPONSE_BYTES = 256 * 1024
 
 
-def _request(endpoint: RemoteEndpoint, token: str, app_id: int | None = None) -> bytes:
+def _request(
+    endpoint: RemoteEndpoint,
+    token: str,
+    app_id: int | None = None,
+    *,
+    page: int | None = None,
+) -> bytes:
     if not _valid_token(token):
         raise SallaIdentityError("Invalid provider token")
     if endpoint == "introspect":
         _positive_id(app_id)
     elif endpoint not in ("userinfo", "products") or app_id is not None:
         raise SallaIdentityError("Unsupported provider request")
+    request = {"endpoint": endpoint, "token": token, "app_id": app_id}
+    if page is not None:
+        if (
+            endpoint != "products"
+            or type(page) is not int
+            or not 1 <= page <= MAX_DEMO_PAGES
+        ):
+            raise SallaIdentityError("Unsupported provider request")
+        request["page"] = page
     payload = json.dumps(
-        {"endpoint": endpoint, "token": token, "app_id": app_id},
+        request,
         ensure_ascii=True,
         separators=(",", ":"),
     ).encode("ascii")
@@ -72,3 +86,6 @@ class DeadlineIdentityTransport:
 class DeadlineProductTransport:
     def first_page(self, token: str) -> bytes:
         return _request("products", token)
+
+    def page(self, token: str, number: int) -> bytes:
+        return _request("products", token, page=number)

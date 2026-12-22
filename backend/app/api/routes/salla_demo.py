@@ -29,7 +29,12 @@ from app.services.salla_links import (
     begin_link,
     finish_link,
 )
-from app.services.salla_products import SallaProductError, audit_product_page
+from app.services.salla_products import (
+    MAX_DEMO_PAGES,
+    SallaProductError,
+    audit_product_catalog,
+    audit_product_page,
+)
 from app.services.salla_remote import (
     DeadlineIdentityTransport,
     DeadlineProductTransport,
@@ -274,10 +279,23 @@ def demo_sync_products(
             expected_domain=attempt.domain,
             now=get_datetime_utc(),
         )
-        recheck_before_fetch(session, attempt)
-        raw = DeadlineProductTransport().first_page(authorization.access_token)
-        result = audit_product_page(raw, requested_page=1)
-        return finish_sync(session, attempt, result)
+        transport = DeadlineProductTransport()
+
+        def fetch_page(number: int) -> bytes:
+            recheck_before_fetch(session, attempt)
+            if number == 1:
+                return transport.first_page(authorization.access_token)
+            return transport.page(authorization.access_token, number)
+
+        expanded = settings.SALLA_DEMO_MULTI_PAGE_ENABLED
+        if expanded:
+            result = audit_product_catalog(fetch_page)
+        else:
+            result = audit_product_page(fetch_page(1), requested_page=1)
+        snapshot = finish_sync(session, attempt, result)
+        return snapshot.model_copy(
+            update={"page_limit": MAX_DEMO_PAGES if expanded else 1}
+        )
     except (
         SallaLinkError,
         SallaVaultError,
@@ -301,12 +319,19 @@ def demo_product_report(
 ) -> ProductSnapshotPublic:
     config, _ = _demo_access(account_id, products=True)
     try:
-        return read_snapshot(
+        snapshot = read_snapshot(
             session,
             account_id=account_id,
             store_id=store_id,
             user_id=current_user.id,
             merchant_id=config.merchant_id,
+        )
+        return snapshot.model_copy(
+            update={
+                "page_limit": MAX_DEMO_PAGES
+                if settings.SALLA_DEMO_MULTI_PAGE_ENABLED
+                else 1
+            }
         )
     except (SallaLinkError, SQLAlchemyError) as exc:
         session.rollback()

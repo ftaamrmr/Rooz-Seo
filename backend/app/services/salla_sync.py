@@ -3,9 +3,9 @@
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlmodel import Session, select
 
 from app.models import (
@@ -23,8 +23,13 @@ from app.services.salla_links import (
     _installation,
     _owner_store,
 )
-from app.services.salla_products import FindingCode, ProductPageAudit
-from app.services.salla_remote import DEMO_PRODUCTS_PER_PAGE
+from app.services.salla_products import (
+    DEMO_PRODUCTS_PER_PAGE,
+    MAX_DEMO_PAGES,
+    FindingCode,
+    ProductCatalogAudit,
+    ProductPageAudit,
+)
 from app.services.salla_vault import (
     EncryptedSallaCredentials,
     SallaCredentialVault,
@@ -58,16 +63,55 @@ class ProductNamePublic(BaseModel):
 class ProductEvidencePublic(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    scope: Literal["first_page"] = "first_page"
-    inspected_products: int = Field(ge=0, le=DEMO_PRODUCTS_PER_PAGE)
+    scope: Literal["first_page", "bounded_pages"] = "first_page"
+    inspected_pages: int = Field(default=1, ge=1, le=MAX_DEMO_PAGES)
+    all_reported_pages_read: bool = False
+    inspected_products: int = Field(ge=0, le=DEMO_PRODUCTS_PER_PAGE * MAX_DEMO_PAGES)
     reported_total_products: int = Field(ge=0, le=2**53 - 1)
     total_pages: int = Field(ge=0, le=2**53 - 1)
-    incomplete_product_ids: list[ProductId] = Field(max_length=DEMO_PRODUCTS_PER_PAGE)
-    findings: list[ProductFindingPublic] = Field(max_length=DEMO_PRODUCTS_PER_PAGE * 5)
-    product_names: list[ProductNamePublic] = Field(max_length=DEMO_PRODUCTS_PER_PAGE)
+    incomplete_product_ids: list[ProductId] = Field(
+        max_length=DEMO_PRODUCTS_PER_PAGE * MAX_DEMO_PAGES
+    )
+    findings: list[ProductFindingPublic] = Field(
+        max_length=DEMO_PRODUCTS_PER_PAGE * MAX_DEMO_PAGES * 5
+    )
+    product_names: list[ProductNamePublic] = Field(
+        max_length=DEMO_PRODUCTS_PER_PAGE * MAX_DEMO_PAGES
+    )
+
+    @model_validator(mode="after")
+    def validate_coverage(self) -> Self:
+        if (
+            self.inspected_products > DEMO_PRODUCTS_PER_PAGE * self.inspected_pages
+            or self.inspected_products > self.reported_total_products
+            or len(self.incomplete_product_ids) > self.inspected_products
+            or len(self.product_names) > self.inspected_products
+            or len(self.findings) > self.inspected_products * 5
+        ):
+            raise ValueError("Invalid evidence coverage")
+        if self.scope == "first_page":
+            if self.inspected_pages != 1 or self.all_reported_pages_read:
+                raise ValueError("Invalid first-page evidence")
+        elif (
+            (self.inspected_pages > max(1, self.total_pages))
+            or (
+                self.all_reported_pages_read
+                != (self.inspected_pages >= self.total_pages)
+            )
+            or (
+                self.inspected_products
+                != min(
+                    self.reported_total_products,
+                    self.inspected_pages * DEMO_PRODUCTS_PER_PAGE,
+                )
+            )
+        ):
+            raise ValueError("Invalid expanded evidence")
+        return self
 
 
 class ProductSnapshotPublic(BaseModel):
+    page_limit: int = Field(default=1, ge=1, le=MAX_DEMO_PAGES)
     last_attempt_at: datetime | None = None
     last_success_at: datetime | None = None
     evidence: ProductEvidencePublic | None = None
@@ -220,12 +264,29 @@ def recheck_before_fetch(session: Session, attempt: ProductSyncAttempt) -> None:
 
 
 def finish_sync(
-    session: Session, attempt: ProductSyncAttempt, result: ProductPageAudit
+    session: Session,
+    attempt: ProductSyncAttempt,
+    result: ProductPageAudit | ProductCatalogAudit,
 ) -> ProductSnapshotPublic:
     snapshot = _active_snapshot(session, attempt)
-    if result.page != 1 or result.inspected_products > DEMO_PRODUCTS_PER_PAGE:
+    if isinstance(result, ProductCatalogAudit):
+        scope: Literal["first_page", "bounded_pages"] = "bounded_pages"
+        page_count = result.inspected_pages
+        all_pages = result.all_reported_pages_read
+        if not 1 <= page_count <= MAX_DEMO_PAGES:
+            raise SallaLinkError("Invalid product evidence")
+    else:
+        scope = "first_page"
+        page_count = 1
+        all_pages = False
+        if result.page != 1:
+            raise SallaLinkError("Invalid product evidence")
+    if result.inspected_products > DEMO_PRODUCTS_PER_PAGE * page_count:
         raise SallaLinkError("Invalid product evidence")
     evidence = ProductEvidencePublic(
+        scope=scope,
+        inspected_pages=page_count,
+        all_reported_pages_read=all_pages,
         inspected_products=result.inspected_products,
         reported_total_products=result.reported_total_products,
         total_pages=result.total_pages,

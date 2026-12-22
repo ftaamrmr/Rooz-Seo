@@ -135,7 +135,10 @@ No merchant-facing score or catalog-wide duplicate claim is produced.
 Additional settings (all flags default false, no values supplied in Git):
 
 - `SALLA_DEMO_LINK_ENABLED` — gated local linking endpoint.
-- `SALLA_DEMO_PRODUCT_SYNC_ENABLED` — gated first-page product sync/report.
+- `SALLA_DEMO_PRODUCT_SYNC_ENABLED` — gated product sync/report.
+- `SALLA_DEMO_MULTI_PAGE_ENABLED` — optional expansion to at most three
+  numbered pages (60 products), still disabled by default and subject to all
+  of the same single-merchant restrictions.
 - `SALLA_DEMO_EGRESS_VERIFIED` — operator declaration, **not a firewall
   test**. Never enable until staging egress controls are actually tested.
 - `SALLA_DEMO_ACCOUNT_ID` — exact pre-approved local demo account UUID.
@@ -159,7 +162,14 @@ URL.
   domain against user-info, then reads page 1 of
   `GET https://api.salla.dev/admin/v2/products?page=1&per_page=20` with
   `products.read`. No query URL or pagination links come from the provider
-  or client. Each request is separately bounded. A committed pre-I/O
+  or client. With the expansion flag, numbered pages 2 and 3 may also
+  be read (20 products per request, stop at end of reported pagination).
+  Duplicate IDs, changing reported totals, incorrect page sizes or partial
+  pages abort the attempt; no partial result replaces the previous success.
+  Duplicate SEO titles are checked across the inspected sample, not beyond it.
+  Each request has a 12-second hard deadline; identity plus at most three
+  page requests are subject to the existing 60-second attempt lease.
+  A committed pre-I/O
   cooldown of 120 seconds and five attempts per UTC day apply per
   configured demo merchant (including failures; surviving local store
   deletion/relink). Credentials are rechecked between requests and at
@@ -177,15 +187,18 @@ retained. Product IDs are JSON strings to avoid JavaScript precision loss.
 Failed attempts preserve previous successful evidence and timestamps;
 signed uninstall deletes the snapshot in the same transaction as
 credential revocation. No raw provider responses, orders, customer
-records, prices or costs are persisted. The demo report is not a full
-catalog scan and does not grant any paid entitlement.
+records, prices, costs or raw SEO titles are persisted. When all reported
+pages are read, coverage describes only the provider-reported pages in
+that run; the catalog may change between requests and individual fields
+may still be unavailable. The demo grants no paid entitlement.
 
 The audit workspace displays a bilingual product panel only after an
 authorized report request succeeds. It is hidden when disabled, unlinked
 or authorization fails. The product action must be explicitly clicked;
 there is no automatic or scheduled sync. A previously successful result
-is visibly marked when a later attempt fails. The UI samples one page and
-never claims full-catalog coverage. The real Salla embedded SDK bootstrap,
+is visibly marked when a later attempt fails. The UI and CSV identify
+first-page or multi-page coverage; the UI shows the pages read and reported
+product count. It does not infer catalog-wide completeness. The real Salla embedded SDK bootstrap,
 frame/CSP policy for approved origins, token refresh, commercial quota
 entitlements, lifecycle reconciliation and provider demo acceptance tests
 are still required. Do not enable in a public or real merchant deployment.

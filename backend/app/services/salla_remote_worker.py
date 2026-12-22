@@ -9,8 +9,12 @@ from app.services.salla_identity import (
     _pinned_json_request,
     _valid_token,
 )
-from app.services.salla_products import MAX_PRODUCT_PAGE_BYTES
-from app.services.salla_remote import DEMO_PRODUCTS_PER_PAGE, MAX_REMOTE_REQUEST_BYTES
+from app.services.salla_products import (
+    DEMO_PRODUCTS_PER_PAGE,
+    MAX_DEMO_PAGES,
+    MAX_PRODUCT_PAGE_BYTES,
+)
+from app.services.salla_remote import MAX_REMOTE_REQUEST_BYTES
 
 
 def perform_request(raw: bytes) -> bytes:
@@ -18,11 +22,17 @@ def perform_request(raw: bytes) -> bytes:
         raise SallaIdentityError("Invalid provider worker request")
     try:
         value = json.loads(raw)
-        if not isinstance(value, dict) or set(value) != {"endpoint", "token", "app_id"}:
+        base_keys = {"endpoint", "token", "app_id"}
+        if not isinstance(value, dict) or set(value) not in (
+            base_keys,
+            base_keys | {"page"},
+        ):
             raise SallaIdentityError("Invalid provider worker request")
         endpoint, token, app_id = value["endpoint"], value["token"], value["app_id"]
         if not isinstance(token, str) or not _valid_token(token):
             raise SallaIdentityError("Invalid provider worker request")
+        if "page" in value and endpoint != "products":
+            raise SallaIdentityError("Unsupported provider worker request")
         if endpoint == "userinfo" and app_id is None:
             return PinnedIdentityTransport().request("userinfo", token)
         if (
@@ -33,10 +43,13 @@ def perform_request(raw: bytes) -> bytes:
             return PinnedIdentityTransport().request("introspect", token, app_id=app_id)
         if endpoint == "products" and app_id is None:
             # Deliberately no format=light: SEO evidence requires full fields.
-            # Always page 1. Never follow returned pagination links.
+            # Never follow returned pagination links.
+            page = value.get("page", 1)
+            if type(page) is not int or not 1 <= page <= MAX_DEMO_PAGES:
+                raise SallaIdentityError("Unsupported provider worker request")
             return _pinned_json_request(
                 "api.salla.dev",
-                f"/admin/v2/products?page=1&per_page={DEMO_PRODUCTS_PER_PAGE}",
+                f"/admin/v2/products?page={page}&per_page={DEMO_PRODUCTS_PER_PAGE}",
                 "GET",
                 {
                     "Accept": "application/json",

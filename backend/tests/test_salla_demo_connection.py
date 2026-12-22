@@ -111,6 +111,7 @@ def demo(monkeypatch: pytest.MonkeyPatch) -> Iterator[DemoFixture]:
             "SALLA_DEMO_ENABLED": True,
             "SALLA_DEMO_LINK_ENABLED": True,
             "SALLA_DEMO_PRODUCT_SYNC_ENABLED": True,
+            "SALLA_DEMO_MULTI_PAGE_ENABLED": False,
             "SALLA_DEMO_EGRESS_VERIFIED": True,
             "SALLA_DEMO_ACCOUNT_ID": account_id,
             "SALLA_DEMO_APP_ID": 765,
@@ -256,6 +257,7 @@ def test_disabled_wrong_account_member_and_bad_token(
 def test_link_and_sync_returns_only_current_sample(linked: DemoFixture) -> None:
     client, prefix = linked.client, linked.prefix
     assert client.get(prefix + "/products").json() == {
+        "page_limit": 1,
         "last_attempt_at": None,
         "last_success_at": None,
         "evidence": None,
@@ -369,3 +371,122 @@ def test_daily_quota_and_store_role_changes(
             user_id=linked.owner,
             merchant_id=MERCHANT,
         )
+
+
+def expanded_page(number: int) -> bytes:
+    count = 20 if number == 1 else 1
+    products = [
+        {
+            "id": product_id,
+            "name": f"Product {product_id}",
+            "description": "description",
+            "metadata": {
+                "title": "shared" if product_id in (1, 21) else str(product_id),
+                "description": "description",
+            },
+            "images": [],
+        }
+        for product_id in range((number - 1) * 20 + 1, (number - 1) * 20 + 1 + count)
+    ]
+    return json.dumps(
+        {
+            "status": 200,
+            "success": True,
+            "data": products,
+            "pagination": {
+                "count": count,
+                "total": 21,
+                "perPage": 20,
+                "currentPage": number,
+                "totalPages": 2,
+            },
+        }
+    ).encode()
+
+
+def test_expanded_sync_is_explicit_and_persisted(
+    linked: DemoFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "SALLA_DEMO_MULTI_PAGE_ENABLED", True)
+    called: list[int] = []
+
+    def fetch(_self: object, token: str, number: int = 1) -> bytes:
+        assert token == "synthetic-access"
+        called.append(number)
+        return expanded_page(number)
+
+    monkeypatch.setattr(
+        "app.services.salla_remote.DeadlineProductTransport.first_page", fetch
+    )
+    monkeypatch.setattr(
+        "app.services.salla_remote.DeadlineProductTransport.page", fetch
+    )
+    response = linked.client.post(linked.prefix + "/products/sync")
+    assert response.status_code == 200, response.text
+    assert called == [1, 2]
+    result = response.json()
+    assert result["page_limit"] == 3
+    evidence = result["evidence"]
+    assert evidence["scope"] == "bounded_pages"
+    assert evidence["inspected_pages"] == 2
+    assert evidence["inspected_products"] == 21
+    assert evidence["all_reported_pages_read"] is True
+    assert evidence["findings"] == [
+        {
+            "product_id": product_id,
+            "code": "duplicate_seo_title_in_sample",
+            "affected_count": 2,
+        }
+        for product_id in ("1", "21")
+    ]
+    assert "shared" not in response.text
+    assert linked.client.get(linked.prefix + "/products").json() == result
+
+
+def test_revocation_between_expanded_pages_prevents_next_request(
+    linked: DemoFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "SALLA_DEMO_MULTI_PAGE_ENABLED", True)
+
+    def fetch_first(_self: object, _token: str) -> bytes:
+        authorize(linked, uninstall=True)
+        return expanded_page(1)
+
+    def forbidden(_self: object, _token: str, _number: int) -> bytes:
+        pytest.fail("revoked installation made another product request")
+
+    monkeypatch.setattr(
+        "app.services.salla_remote.DeadlineProductTransport.first_page", fetch_first
+    )
+    monkeypatch.setattr(
+        "app.services.salla_remote.DeadlineProductTransport.page", forbidden
+    )
+    assert linked.client.post(linked.prefix + "/products/sync").status_code == 409
+    assert linked.session.get(SallaProductSnapshot, MERCHANT) is None
+
+
+def test_failed_second_page_preserves_previous_success(
+    linked: DemoFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert linked.client.post(linked.prefix + "/products/sync").status_code == 200
+    old = linked.client.get(linked.prefix + "/products").json()
+    future = get_datetime_utc() + timedelta(seconds=121)
+    monkeypatch.setattr("app.services.salla_sync.get_datetime_utc", lambda: future)
+    monkeypatch.setattr(settings, "SALLA_DEMO_MULTI_PAGE_ENABLED", True)
+
+    def fetch_first(_self: object, _token: str) -> bytes:
+        return expanded_page(1)
+
+    def fail(_self: object, _token: str, _number: int) -> bytes:
+        raise SallaIdentityError("Provider request failed")
+
+    monkeypatch.setattr(
+        "app.services.salla_remote.DeadlineProductTransport.first_page", fetch_first
+    )
+    monkeypatch.setattr("app.services.salla_remote.DeadlineProductTransport.page", fail)
+    assert linked.client.post(linked.prefix + "/products/sync").status_code == 503
+    new = linked.client.get(linked.prefix + "/products").json()
+    assert new["page_limit"] == 3
+    assert new["evidence"] == old["evidence"]
+    assert new["last_success_at"] == old["last_success_at"]
+    assert new["last_attempt_at"] != old["last_attempt_at"]
