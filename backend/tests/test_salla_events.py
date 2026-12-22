@@ -7,6 +7,7 @@ from app.services.salla_events import (
     MAX_EVENT_BYTES,
     SallaAuthorization,
     SallaEventError,
+    SallaSubscriptionObservation,
     SallaUninstallation,
     verify_lifecycle_event,
 )
@@ -31,7 +32,7 @@ def authorization() -> dict[str, Any]:
 
 def verify(
     raw_body: bytes, signature: str | None = None
-) -> SallaAuthorization | SallaUninstallation:
+) -> SallaAuthorization | SallaUninstallation | SallaSubscriptionObservation:
     return verify_lifecycle_event(
         raw_body,
         security_strategy="Signature",

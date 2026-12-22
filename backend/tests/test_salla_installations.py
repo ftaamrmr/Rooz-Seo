@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete
 
-from app.models import SallaInstallation
+from app.models import SallaInstallation, SallaSubscriptionReceipt
 from app.services.salla_events import SallaEventError
 from app.services.salla_installations import stage_signed_event
 from app.services.salla_vault import EncryptedSallaCredentials, SallaCredentialVault
@@ -24,6 +24,11 @@ def merchant_id(db: Session) -> Iterator[int]:
         yield merchant
     finally:
         db.rollback()
+        db.exec(
+            delete(SallaSubscriptionReceipt).where(
+                col(SallaSubscriptionReceipt.merchant_id) == merchant
+            )
+        )
         db.exec(
             delete(SallaInstallation).where(
                 col(SallaInstallation.merchant_id) == merchant
@@ -231,3 +236,43 @@ def test_postgres_link_constraint_and_revocation(db: Session, merchant_id: int) 
         db.exec(delete(Account).where(col(Account.id) == account_id))
         db.exec(delete(User).where(col(User.id) == user_id))
         db.commit()
+
+
+
+def test_subscription_receipt_is_durable_and_does_not_create_installation(
+    db: Session, merchant_id: int
+) -> None:
+    payload = {
+        "event": "app.subscription.expired",
+        "merchant": merchant_id,
+        "created_at": "2026-12-22 12:00:00",
+        "data": {
+            "id": 42,
+            "subscription_id": 987,
+            "item_type": "plan",
+            "item_slug": None,
+            "quantity": 1,
+            "plan_type": "recurring",
+            "start_date": "2026-11-22T00:00:00Z",
+            "end_date": "2026-12-22T00:00:00Z",
+            "store_type": "demo",
+        },
+    }
+    raw = json.dumps(payload).encode()
+    for _ in range(2):
+        stage_signed_event(
+            db,
+            raw,
+            security_strategy="Signature",
+            signature=hmac.digest(TEST_SECRET, raw, "sha256").hex(),
+            secret=TEST_SECRET,
+            now_epoch=NOW,
+            vault=vault(),
+            expected_merchant_id=merchant_id,
+        )
+        db.commit()
+    db.expire_all()
+    receipt = db.get_one(SallaSubscriptionReceipt, merchant_id)
+    assert receipt.event_type == "app.subscription.expired"
+    assert not receipt.has_conflict
+    assert db.get(SallaInstallation, merchant_id) is None

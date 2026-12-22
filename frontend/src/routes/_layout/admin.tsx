@@ -9,6 +9,7 @@ import { DataTable } from "@/components/Common/DataTable"
 import { type TranslationKey, useLanguage } from "@/components/LanguageProvider"
 import PendingUsers from "@/components/Pending/PendingUsers"
 import { PlanAdmin } from "@/components/Plans/PlanAdmin"
+import { SallaSubscriptionReceipts } from "@/components/Plans/SallaSubscriptionReceipts"
 import useAuth from "@/hooks/useAuth"
 import { apiRequest } from "@/lib/api"
 
@@ -123,6 +124,7 @@ function Admin() {
       </div>
       <UsersTable />
       <PlanAdmin />
+      <SallaSubscriptionReceipts />
       <div className="grid gap-4 xl:grid-cols-2">
         <AdminRecords title={t("stores")} records={records.data.stores} />
         <AdminRecords title={t("plans")} records={records.data.plans} />

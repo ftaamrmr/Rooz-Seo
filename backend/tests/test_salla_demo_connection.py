@@ -5,6 +5,7 @@ import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -593,3 +594,67 @@ def test_ai_failure_spends_durable_attempt(
     row = linked.session.get_one(SallaInstallation, MERCHANT)
     assert row.ai_daily_attempts == 1
     assert linked.client.post(path, json=request).status_code == 429
+
+
+def test_signed_demo_subscription_receipts_do_not_grant_entitlements(
+    demo: DemoFixture,
+) -> None:
+    from app.models import SallaSubscriptionReceipt
+
+    payload: dict[str, Any] = {
+        "event": "app.subscription.started",
+        "merchant": MERCHANT,
+        "created_at": "2026-12-22 12:00:00",
+        "data": {
+            "id": 765,
+            "subscription_id": 987654321,
+            "item_type": "plan",
+            "item_slug": None,
+            "quantity": 1,
+            "plan_type": "recurring",
+            "start_date": "2026-12-22T00:00:00Z",
+            "end_date": "2027-01-22T00:00:00Z",
+            "store_type": "demo",
+            "price": "discard",
+        },
+    }
+
+    def send(event: dict[str, object], *, valid_signature: bool = True) -> int:
+        raw = json.dumps(event).encode()
+        return demo.client.post(
+            "/salla/demo/webhook",
+            content=raw,
+            headers={
+                "Content-Type": "application/json",
+                "X-Salla-Security-Strategy": "Signature",
+                "X-Salla-Signature": hmac.digest(SECRET, raw, "sha256").hex() if valid_signature else "0" * 64,
+            },
+        ).status_code
+
+    assert send(payload, valid_signature=False) == 400
+    assert send({**payload, "merchant": MERCHANT + 1}) == 400
+    for changes in ({"item_type": "addon"}, {"store_type": "live"}, {"quantity": True}, {"end_date": "invalid"}):
+        assert send({**payload, "data": {**payload["data"], **changes}}) == 400
+    assert send(payload) == 204
+    assert send(payload) == 204
+    demo.session.expire_all()
+    initial = demo.session.get(SallaSubscriptionReceipt, MERCHANT)
+    assert initial is not None
+    assert initial.event_type == "app.subscription.started"
+    assert not initial.has_conflict
+    assert "discard" not in repr(initial)
+    assert demo.session.get(SallaInstallation, MERCHANT) is None
+
+    renewed = {**payload, "event": "app.subscription.renewed", "created_at": "2026-12-23 12:00:00"}
+    assert send(renewed) == 204
+    assert send(payload) == 204
+    demo.session.expire_all()
+    latest = demo.session.get_one(SallaSubscriptionReceipt, MERCHANT)
+    assert latest.event_type == "app.subscription.renewed"
+    assert not latest.has_conflict
+    assert send({**renewed, "event": "app.subscription.canceled"}) == 204
+    demo.session.expire_all()
+    latest = demo.session.get_one(SallaSubscriptionReceipt, MERCHANT)
+    assert latest.has_conflict
+    assert latest.event_type == "app.subscription.renewed"
+    assert demo.session.get_one(Account, demo.account).plan_id == "free"

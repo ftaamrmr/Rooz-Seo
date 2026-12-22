@@ -85,7 +85,8 @@
 
 - Manual pilot plan creation, account assignment and tenant-scoped usage
   visibility are implemented; see [PLAN-ENTITLEMENTS.md](PLAN-ENTITLEMENTS.md).
-  Marketplace billing, expiration, subscription reconciliation, refunds and
-  cancellation remain commercial release gates.
+  Signed demo subscription observations are available to platform admins for
+  manual review, without changing entitlements. Marketplace billing, expiration,
+  subscription reconciliation, refunds and cancellation remain release gates.
 - Add member invites, notification delivery, retention/export/deletion
   workflows, and operational dashboards.

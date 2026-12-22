@@ -35,8 +35,8 @@ the initial product SEO feature.
 duplicate fields, strict merchant identifiers, token type, expiration and a
 deliberately narrow scope policy. It returns typed authorization/uninstallation
 events; messages and representations redact token values. Tests use dummy
-credentials only. Unknown event types (including subscription events) fail
-closed. This module makes no network calls and is not an HTTP endpoint.
+credentials only. Unknown event types fail closed; subscription observations require a separate
+explicit demo-only parser option. This module makes no network calls and is not an HTTP endpoint.
 
 Signature verification authenticates message contents, not freshness or
 entitlement; it is insufficient by itself to install or connect a store.
@@ -90,6 +90,7 @@ signature before enforcing the configured demo merchant allowlist. It returns
 replace credentials or revive revocations. It stores no raw body. It performs
 no outbound requests, approves no crawling and grants no plan or account.
 Unknown events fail closed. The demo endpoint is disabled by default (404).
+See the [subscription observation boundary](#demo-subscription-observation) below.
 
 The following settings are secrets or deployment-only identifiers; configure
 them only through the staging/deployment secret manager. Do not add real
@@ -283,3 +284,33 @@ AI can invent or misinterpret facts, so the merchant must verify every claim.
 - This is still a single-merchant pilot, not a general paid plan or a verified
   live provider integration. Confirm real provider compatibility, consent,
   quota behavior under contention and security checks before public launch.
+
+
+## Demo subscription observation
+
+The same signed and allowlisted demo ingress accepts the four recurring
+plan subscription events (started, renewed, canceled and expired) from
+[Salla App Events](https://docs.salla.dev/partner-apis/app-events). Only
+demo/development stores, a single plan item, a positive subscription ID,
+and valid UTC period dates are accepted. Live stores, addons, trials and
+one-time purchases are not supported by this observation flow.
+
+Migration `f1a4c7e8029d` records at most one observation per allowed merchant.
+The signed provider timestamp string is compared lexically only because
+its timezone/freshness contract is not established; it is never used to
+grant an entitlement. Exact reduced duplicates are no-ops, older strings
+do not overwrite the record, and conflicting equal-time events mark a
+sticky review flag. This is intentionally not an event ledger, payment
+confirmation, chronological proof, or authoritative subscription status.
+
+Only reduced identifiers, event type, timestamp, period, demo store type
+and a digest of these fields are retained. Prices, coupon information,
+credentials, and raw payloads are not stored. The platform-admin page
+shows the observation separately from manual entitlement controls;
+the merchant cannot read it or activate a plan through it. No local
+account/installation is created, no paid access is granted or revoked,
+and existing ownership/crawl controls are unchanged.
+
+Before public billing, verify real delivery shapes, app/plan identity
+mapping, authoritative subscription reconciliation, replay/order guarantees,
+expiration/cancellation semantics, retention, and staged lifecycle tests.

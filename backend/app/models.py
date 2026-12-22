@@ -384,6 +384,42 @@ class SallaInstallation(SQLModel, table=True):
     ai_daily_attempts: int = 0
 
 
+class SallaSubscriptionReceipt(SQLModel, table=True):
+    """Latest observed demo event, never authoritative billing status."""
+
+    __tablename__ = "sallasubscriptionreceipt"
+    __table_args__ = (
+        CheckConstraint(
+            "merchant_id > 0 AND subscription_id > 0 AND item_id > 0",
+            name="ck_salla_receipt_ids",
+        ),
+        CheckConstraint(
+            "event_type IN ('app.subscription.started', 'app.subscription.renewed', "
+            "'app.subscription.canceled', 'app.subscription.expired')",
+            name="ck_salla_receipt_event",
+        ),
+        CheckConstraint(
+            "store_type IN ('demo', 'development')", name="ck_salla_receipt_store"
+        ),
+        CheckConstraint("period_end > period_start", name="ck_salla_receipt_period"),
+    )
+
+    merchant_id: int = Field(sa_column=Column(BigInteger, primary_key=True))
+    subscription_id: int = Field(sa_column=Column(BigInteger, nullable=False))
+    item_id: int = Field(sa_column=Column(BigInteger, nullable=False))
+    event_type: str = Field(max_length=40)
+    provider_created_at: str = Field(max_length=19)
+    period_start: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    period_end: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    store_type: str = Field(max_length=16)
+    fingerprint: str = Field(max_length=64, repr=False)
+    has_conflict: bool = False
+    received_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
 class SallaStoreLink(SQLModel, table=True):
     """Unique merchant-to-store association, not a crawl approval or a plan."""
 

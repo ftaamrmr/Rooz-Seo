@@ -9,6 +9,7 @@ import hmac
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import cast
 
 MAX_EVENT_BYTES = 64 * 1024
@@ -35,6 +36,78 @@ class SallaAuthorization:
 @dataclass(frozen=True, slots=True)
 class SallaUninstallation:
     merchant_id: int
+
+
+SUBSCRIPTION_EVENTS = frozenset(
+    {
+        "app.subscription.started",
+        "app.subscription.renewed",
+        "app.subscription.canceled",
+        "app.subscription.expired",
+    }
+)
+
+
+@dataclass(frozen=True, slots=True)
+class SallaSubscriptionObservation:
+    merchant_id: int
+    subscription_id: int
+    item_id: int
+    event_type: str
+    provider_created_at: str
+    period_start: datetime
+    period_end: datetime
+    store_type: str
+
+
+def _utc_period(value: object) -> datetime:
+    if not isinstance(value, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z", value
+    ):
+        raise SallaEventError("Invalid subscription period")
+    try:
+        return datetime.fromisoformat(value).astimezone(UTC)
+    except ValueError:
+        raise SallaEventError("Invalid subscription period") from None
+
+
+def _subscription_observation(
+    merchant_id: int, event: str, payload: dict[str, object]
+) -> SallaSubscriptionObservation:
+    data = _object(payload.get("data"))
+    store_type = data.get("store_type")
+    if (
+        not isinstance(store_type, str)
+        or store_type not in ("demo", "development")
+        or data.get("item_type") != "plan"
+        or data.get("plan_type") != "recurring"
+        or data.get("item_slug") is not None
+        or _positive_integer(data.get("quantity")) != 1
+    ):
+        raise SallaEventError("Unsupported demo subscription")
+    created = payload.get("created_at")
+    if not isinstance(created, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", created
+    ):
+        raise SallaEventError("Invalid subscription timestamp")
+    try:
+        datetime.strptime(created, "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        raise SallaEventError("Invalid subscription timestamp") from None
+    start = _utc_period(data.get("start_date"))
+    end = _utc_period(data.get("end_date"))
+    if end <= start:
+        raise SallaEventError("Invalid subscription period")
+    return SallaSubscriptionObservation(
+        merchant_id=merchant_id,
+        subscription_id=_positive_integer(data.get("subscription_id")),
+        item_id=_positive_integer(data.get("id")),
+        event_type=event,
+        provider_created_at=created,
+        period_start=start,
+        period_end=end,
+        store_type=store_type,
+    )
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -78,7 +151,8 @@ def verify_lifecycle_event(
     signature: str,
     secret: bytes,
     now_epoch: int,
-) -> SallaAuthorization | SallaUninstallation:
+    allow_demo_subscriptions: bool = False,
+) -> SallaAuthorization | SallaUninstallation | SallaSubscriptionObservation:
     """Check HMAC-SHA256 over the exact body before inspecting event fields.
 
     The caller must still enforce replay/order guarantees, confirm merchant
@@ -105,6 +179,8 @@ def verify_lifecycle_event(
     event = payload.get("event")
     if event == "app.uninstalled":
         return SallaUninstallation(merchant_id=merchant_id)
+    if allow_demo_subscriptions and isinstance(event, str) and event in SUBSCRIPTION_EVENTS:
+        return _subscription_observation(merchant_id, event, payload)
     if event != "app.store.authorize":
         raise SallaEventError("Unsupported lifecycle event")
 

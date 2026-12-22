@@ -16,6 +16,7 @@ from app.models import (
     AuditReservation,
     JobRun,
     JobRunPublic,
+    SallaSubscriptionReceipt,
     Store,
     StorePublic,
     SubscriptionPlan,
@@ -318,3 +319,28 @@ def list_audit_logs(
             .limit(limit)
         ).all()
     )
+
+
+@router.get("/salla-subscription-receipts", include_in_schema=False)
+def list_salla_subscription_receipts(
+    session: SessionDep,
+) -> list[dict[str, Any]]:
+    rows = session.exec(
+        select(SallaSubscriptionReceipt)
+        .order_by(col(SallaSubscriptionReceipt.received_at).desc())
+        .limit(100)
+    ).all()
+    return [
+        {
+            "merchant_id": str(row.merchant_id),
+            "subscription_id": str(row.subscription_id),
+            "event_type": row.event_type,
+            "provider_created_at": row.provider_created_at,
+            "period_start": row.period_start,
+            "period_end": row.period_end,
+            "store_type": row.store_type,
+            "has_conflict": row.has_conflict,
+            "received_at": row.received_at,
+        }
+        for row in rows
+    ]
