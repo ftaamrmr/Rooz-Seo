@@ -89,6 +89,66 @@ export type ApplicationErrorPublic = {
 };
 
 /**
+ * AuditCapabilitiesPublic
+ */
+export type AuditCapabilitiesPublic = {
+    /**
+     * Dispatch Enabled
+     */
+    dispatch_enabled: boolean;
+    /**
+     * Can Request
+     */
+    can_request: boolean;
+    /**
+     * Domain Approved
+     */
+    domain_approved: boolean;
+    /**
+     * Is Owner
+     */
+    is_owner: boolean;
+    /**
+     * Max Pages
+     */
+    max_pages: number;
+    /**
+     * Monthly Audits
+     */
+    monthly_audits: number;
+};
+
+/**
+ * AuditFindingPublic
+ */
+export type AuditFindingPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Severity
+     */
+    severity: string;
+    /**
+     * Evidence
+     */
+    evidence: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
  * AuditLogPublic
  */
 export type AuditLogPublic = {
@@ -120,6 +180,64 @@ export type AuditLogPublic = {
      * Created At
      */
     created_at: string;
+};
+
+/**
+ * AuditPagePublic
+ */
+export type AuditPagePublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Status Code
+     */
+    status_code: number | null;
+    /**
+     * Content Type
+     */
+    content_type: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Meta Description
+     */
+    meta_description: string | null;
+    /**
+     * H1 Count
+     */
+    h1_count: number;
+    /**
+     * Canonical Url
+     */
+    canonical_url: string | null;
+    /**
+     * Robots Noindex
+     */
+    robots_noindex: boolean;
+    /**
+     * Response Bytes
+     */
+    response_bytes: number;
+    /**
+     * Request Count
+     */
+    request_count: number;
+    /**
+     * Error Type
+     */
+    error_type: string | null;
+    /**
+     * Fetched At
+     */
+    fetched_at: string;
 };
 
 /**
@@ -164,6 +282,32 @@ export type AuditReservationPublic = {
      * Created At
      */
     created_at: string;
+    /**
+     * Execution Requested At
+     */
+    execution_requested_at: string | null;
+};
+
+/**
+ * AuditResultsPublic
+ */
+export type AuditResultsPublic = {
+    /**
+     * Reservation Id
+     */
+    reservation_id: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Pages
+     */
+    pages: Array<AuditPagePublic>;
+    /**
+     * Findings
+     */
+    findings: Array<AuditFindingPublic>;
 };
 
 /**
@@ -1371,6 +1515,85 @@ export type accountsListAccountAuditLogsResponses = {
 
 export type accountsListAccountAuditLogsResponse = accountsListAccountAuditLogsResponses[keyof accountsListAccountAuditLogsResponses];
 
+export type accountsGetAuditCapabilitiesData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+        /**
+         * Store Id
+         */
+        store_id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{account_id}/stores/{store_id}/audit-capabilities';
+};
+
+export type accountsGetAuditCapabilitiesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsGetAuditCapabilitiesError = accountsGetAuditCapabilitiesErrors[keyof accountsGetAuditCapabilitiesErrors];
+
+export type accountsGetAuditCapabilitiesResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditCapabilitiesPublic;
+};
+
+export type accountsGetAuditCapabilitiesResponse = accountsGetAuditCapabilitiesResponses[keyof accountsGetAuditCapabilitiesResponses];
+
+export type accountsListAuditReservationsData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: {
+        /**
+         * Store Id
+         */
+        store_id?: string | null;
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/accounts/{account_id}/audit-reservations';
+};
+
+export type accountsListAuditReservationsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsListAuditReservationsError = accountsListAuditReservationsErrors[keyof accountsListAuditReservationsErrors];
+
+export type accountsListAuditReservationsResponses = {
+    /**
+     * Response Accounts-List Audit Reservations
+     *
+     * Successful Response
+     */
+    200: Array<AuditReservationPublic>;
+};
+
+export type accountsListAuditReservationsResponse = accountsListAuditReservationsResponses[keyof accountsListAuditReservationsResponses];
+
 export type accountsCreateAuditReservationData = {
     body: AuditReservationCreate;
     path: {
@@ -1434,6 +1657,40 @@ export type accountsCancelAuditReservationResponses = {
 };
 
 export type accountsCancelAuditReservationResponse = accountsCancelAuditReservationResponses[keyof accountsCancelAuditReservationResponses];
+
+export type accountsGetAuditResultsData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+        /**
+         * Reservation Id
+         */
+        reservation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{account_id}/audit-reservations/{reservation_id}/results';
+};
+
+export type accountsGetAuditResultsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsGetAuditResultsError = accountsGetAuditResultsErrors[keyof accountsGetAuditResultsErrors];
+
+export type accountsGetAuditResultsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditResultsPublic;
+};
+
+export type accountsGetAuditResultsResponse = accountsGetAuditResultsResponses[keyof accountsGetAuditResultsResponses];
 
 export type platformAdminListUsersData = {
     body?: never;

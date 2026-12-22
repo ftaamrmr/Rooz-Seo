@@ -1,16 +1,4 @@
-import {
-  BarChart3,
-  CreditCard,
-  Gauge,
-  Lightbulb,
-  PackageSearch,
-  Plug,
-  ScanSearch,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Store,
-} from "lucide-react"
+import { Gauge, ScanSearch, Settings, ShieldCheck, Store } from "lucide-react"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { Logo } from "@/components/Common/Logo"
@@ -32,19 +20,7 @@ export function AppSidebar() {
   const items: Item[] = [
     { icon: Gauge, title: t("dashboard"), path: "/" },
     { icon: Store, title: t("stores"), path: "/stores" },
-    { icon: ScanSearch, title: t("audits"), path: "/", enabled: false },
-    { icon: Settings, title: t("technical"), path: "/", enabled: false },
-    { icon: PackageSearch, title: t("products"), path: "/", enabled: false },
-    { icon: Sparkles, title: t("geo"), path: "/", enabled: false },
-    {
-      icon: Lightbulb,
-      title: t("recommendations"),
-      path: "/",
-      enabled: false,
-    },
-    { icon: Plug, title: t("integrations"), path: "/", enabled: false },
-    { icon: BarChart3, title: t("reports"), path: "/", enabled: false },
-    { icon: CreditCard, title: t("subscription"), path: "/", enabled: false },
+    { icon: ScanSearch, title: t("audits"), path: "/audits" },
     { icon: Settings, title: t("settings"), path: "/settings" },
   ]
   if (currentUser?.is_superuser) {

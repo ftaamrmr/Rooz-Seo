@@ -78,9 +78,22 @@ function StoresPage() {
               <p className="mt-1 text-sm text-muted-foreground" dir="ltr">
                 {store.domain}
               </p>
-              <p className="mt-5 border-t pt-4 text-xs text-muted-foreground">
-                {t("auditUnavailable")}
+              <p className="mt-3 text-sm text-muted-foreground">
+                {t(
+                  store.crawl_approved_at
+                    ? "approvalGranted"
+                    : "approvalPending",
+                )}
               </p>
+              <div className="mt-5 border-t pt-4">
+                <Link
+                  to="/audits"
+                  search={{ store: store.id }}
+                  className="text-sm font-medium text-primary hover:underline"
+                >
+                  {t("openAudit")}
+                </Link>
+              </div>
             </article>
           ))}
         </div>

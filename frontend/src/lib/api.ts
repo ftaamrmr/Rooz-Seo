@@ -1,5 +1,12 @@
 const apiBase = import.meta.env.VITE_API_URL ?? ""
 
+export class ApiRequestError extends Error {
+  constructor(public readonly status: number) {
+    super(`Request failed with status ${status}`)
+    this.name = "ApiRequestError"
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
@@ -19,7 +26,7 @@ export async function apiRequest<T>(
       localStorage.removeItem("access_token")
       window.location.assign("/login")
     }
-    throw new Error(`Request failed with status ${response.status}`)
+    throw new ApiRequestError(response.status)
   }
   return response.json() as Promise<T>
 }
@@ -38,6 +45,7 @@ export interface StoreSummary {
   name: string
   domain: string
   platform: string
+  crawl_approved_at: string | null
   created_at: string
 }
 

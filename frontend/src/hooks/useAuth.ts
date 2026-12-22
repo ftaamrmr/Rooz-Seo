@@ -42,6 +42,8 @@ const useAuth = () => {
     const response = await LoginService.loginAccessToken({
       body: data,
     })
+    // Do not reuse cached tenant records from a previous login.
+    queryClient.removeQueries()
     localStorage.setItem("access_token", response.data.access_token)
   }
 
@@ -55,6 +57,7 @@ const useAuth = () => {
 
   const logout = () => {
     localStorage.removeItem("access_token")
+    queryClient.clear()
     navigate({ to: "/login" })
   }
 

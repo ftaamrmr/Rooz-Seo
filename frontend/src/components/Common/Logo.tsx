@@ -24,7 +24,7 @@ export function Logo({
         className,
       )}
     >
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl rooz-brand-gradient text-sm font-bold shadow-sm">
         R
       </span>
       {variant !== "icon" && (

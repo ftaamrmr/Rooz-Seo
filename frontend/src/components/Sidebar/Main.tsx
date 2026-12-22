@@ -57,6 +57,7 @@ export function Main({ items }: MainProps) {
                   </SidebarMenuButton>
                 ) : (
                   <SidebarMenuButton
+                    className="h-10 rounded-xl data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground"
                     tooltip={item.title}
                     isActive={isActive}
                     asChild

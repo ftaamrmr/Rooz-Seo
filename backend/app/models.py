@@ -7,7 +7,16 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from pydantic import Field as PydanticField
-from sqlalchemy import CheckConstraint, Index, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+)
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -146,6 +155,44 @@ class SubscriptionPlan(SQLModel, table=True):
     created_at: datetime = Field(default_factory=get_datetime_utc)
 
 
+class SubscriptionPlanCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    id: str = PydanticField(pattern=r"^[a-z][a-z0-9-]{0,31}$")
+    name: str = PydanticField(min_length=1, max_length=100)
+    max_stores: int = PydanticField(strict=True, ge=1, le=100)
+    monthly_audits: int = PydanticField(strict=True, ge=0, le=10000)
+    max_audit_pages: int = PydanticField(strict=True, ge=1, le=10000)
+    max_concurrent_audits: int = PydanticField(strict=True, ge=1, le=100)
+
+
+class AccountPlanAssignment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plan_id: str = PydanticField(min_length=1, max_length=32)
+    expected_plan_id: str = PydanticField(min_length=1, max_length=32)
+
+
+class AccountPlanPublic(SQLModel):
+    id: uuid.UUID
+    name: str
+    plan_id: str
+
+
+class AccountPlanUsagePublic(SQLModel):
+    plan_id: str
+    plan_name: str
+    stores_used: int
+    stores_limit: int
+    audits_used: int
+    audits_limit: int
+    audits_remaining: int
+    active_audits: int
+    concurrent_limit: int
+    max_audit_pages: int
+    period_end: datetime
+
+
 class SubscriptionPlanUpdate(SQLModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     max_stores: int | None = Field(default=None, ge=1)
@@ -274,6 +321,150 @@ class Store(SQLModel, table=True):
     created_at: datetime = Field(default_factory=get_datetime_utc)
 
 
+class SallaInstallation(SQLModel, table=True):
+    """Provider-side pending credentials; never exposed as a tenant public model."""
+
+    __tablename__ = "sallainstallation"
+    __table_args__ = (
+        CheckConstraint("merchant_id > 0", name="ck_salla_installation_merchant"),
+        CheckConstraint(
+            "(last_product_attempt_epoch IS NULL AND product_attempt_day IS NULL "
+            "AND product_daily_attempts = 0) OR "
+            "(last_product_attempt_epoch IS NOT NULL AND last_product_attempt_epoch >= 0 "
+            "AND product_attempt_day IS NOT NULL AND product_attempt_day >= 0 "
+            "AND product_daily_attempts BETWEEN 1 AND 5)",
+            name="ck_salla_installation_product_quota",
+        ),
+        CheckConstraint(
+            "(last_ai_attempt_epoch IS NULL AND ai_attempt_day IS NULL "
+            "AND ai_daily_attempts = 0) OR "
+            "(last_ai_attempt_epoch IS NOT NULL AND last_ai_attempt_epoch >= 0 "
+            "AND ai_attempt_day IS NOT NULL AND ai_attempt_day >= 0 "
+            "AND ai_daily_attempts BETWEEN 1 AND 5)",
+            name="ck_salla_installation_ai_quota",
+        ),
+        CheckConstraint(
+            "last_link_attempt_epoch IS NULL OR last_link_attempt_epoch >= 0",
+            name="ck_salla_installation_attempt",
+        ),
+        CheckConstraint(
+            "(status = 'pending' AND key_id IS NOT NULL AND ciphertext IS NOT NULL "
+            "AND expires_at IS NOT NULL AND expires_at > 0) OR "
+            "(status = 'revoked' AND key_id IS NULL AND ciphertext IS NULL "
+            "AND expires_at IS NULL)",
+            name="ck_salla_installation_state",
+        ),
+    )
+
+    merchant_id: int = Field(sa_column=Column(BigInteger, primary_key=True))
+    status: str = Field(max_length=16)
+    key_id: str | None = Field(default=None, max_length=32)
+    ciphertext: str | None = Field(
+        default=None, repr=False, sa_column=Column(Text, nullable=True)
+    )
+    expires_at: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    last_link_attempt_epoch: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    last_product_attempt_epoch: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    product_attempt_day: int | None = None
+    product_daily_attempts: int = 0
+    last_ai_attempt_epoch: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    ai_attempt_day: int | None = None
+    ai_daily_attempts: int = 0
+
+
+class SallaSubscriptionReceipt(SQLModel, table=True):
+    """Latest observed demo event, never authoritative billing status."""
+
+    __tablename__ = "sallasubscriptionreceipt"
+    __table_args__ = (
+        CheckConstraint(
+            "merchant_id > 0 AND subscription_id > 0 AND item_id > 0",
+            name="ck_salla_receipt_ids",
+        ),
+        CheckConstraint(
+            "event_type IN ('app.subscription.started', 'app.subscription.renewed', "
+            "'app.subscription.canceled', 'app.subscription.expired')",
+            name="ck_salla_receipt_event",
+        ),
+        CheckConstraint(
+            "store_type IN ('demo', 'development')", name="ck_salla_receipt_store"
+        ),
+        CheckConstraint("period_end > period_start", name="ck_salla_receipt_period"),
+    )
+
+    merchant_id: int = Field(sa_column=Column(BigInteger, primary_key=True))
+    subscription_id: int = Field(sa_column=Column(BigInteger, nullable=False))
+    item_id: int = Field(sa_column=Column(BigInteger, nullable=False))
+    event_type: str = Field(max_length=40)
+    provider_created_at: str = Field(max_length=19)
+    period_start: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    period_end: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    store_type: str = Field(max_length=16)
+    fingerprint: str = Field(max_length=64, repr=False)
+    has_conflict: bool = False
+    received_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class SallaStoreLink(SQLModel, table=True):
+    """Unique merchant-to-store association, not a crawl approval or a plan."""
+
+    __tablename__ = "sallastorelink"
+    __table_args__ = (UniqueConstraint("store_id", name="uq_salla_link_store"),)
+
+    merchant_id: int = Field(
+        sa_column=Column(
+            BigInteger,
+            ForeignKey("sallainstallation.merchant_id", ondelete="CASCADE"),
+            primary_key=True,
+        )
+    )
+    store_id: uuid.UUID = Field(foreign_key="store.id", ondelete="CASCADE")
+    verified_domain: str = Field(max_length=253)
+    linked_by_user_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
+    linked_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class SallaProductSnapshot(SQLModel, table=True):
+    """Latest evidence only; no raw provider response, prices or credentials."""
+
+    __tablename__ = "sallaproductsnapshot"
+    merchant_id: int = Field(
+        sa_column=Column(
+            BigInteger,
+            ForeignKey("sallastorelink.merchant_id", ondelete="CASCADE"),
+            primary_key=True,
+        )
+    )
+    last_success_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    evidence_json: str = Field(sa_column=Column(Text, nullable=False), repr=False)
+
+
 class AccountOnboard(SQLModel):
     account_name: str = Field(min_length=1, max_length=120)
     store_name: str = Field(min_length=1, max_length=120)
@@ -372,6 +563,9 @@ class AuditReservation(SQLModel, table=True):
     __table_args__ = (
         Index("ix_auditreservation_account_created", "account_id", "created_at"),
         Index("ix_auditreservation_account_status", "account_id", "status"),
+        CheckConstraint(
+            "requests_consumed >= 0", name="ck_auditreservation_requests_consumed"
+        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
@@ -387,6 +581,7 @@ class AuditReservation(SQLModel, table=True):
     lease_expires_at: datetime | None = None
     lease_token: uuid.UUID | None = None
     attempt_count: int = Field(default=0, ge=0)
+    requests_consumed: int = Field(default=0, ge=0)
     retryable_failure: bool = False
     last_error_type: str | None = Field(default=None, max_length=200)
     created_at: datetime = Field(default_factory=get_datetime_utc)
@@ -400,6 +595,16 @@ class AuditReservationPublic(SQLModel):
     page_limit: int
     status: str
     created_at: datetime
+    execution_requested_at: datetime | None
+
+
+class AuditCapabilitiesPublic(SQLModel):
+    dispatch_enabled: bool
+    can_request: bool
+    domain_approved: bool
+    is_owner: bool
+    max_pages: int
+    monthly_audits: int
 
 
 class AuditReservationCreate(SQLModel):

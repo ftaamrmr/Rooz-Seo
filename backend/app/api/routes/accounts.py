@@ -6,18 +6,25 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.core.config import settings
+from app.core.config import audit_dispatch_enabled, settings
 from app.models import (
     Account,
     AccountMembership,
     AccountOnboard,
+    AccountPlanUsagePublic,
     AccountsPublic,
     AccountSummary,
+    AuditCapabilitiesPublic,
+    AuditFinding,
+    AuditFindingPublic,
     AuditLog,
     AuditLogPublic,
+    AuditPage,
+    AuditPagePublic,
     AuditReservation,
     AuditReservationCreate,
     AuditReservationPublic,
+    AuditResultsPublic,
     Store,
     StoreCreate,
     StorePublic,
@@ -26,7 +33,11 @@ from app.models import (
     User,
     get_datetime_utc,
 )
-from app.services.audit_admission import reserve_audit
+from app.services.audit_admission import (
+    audit_month_bounds,
+    audit_page_cap,
+    reserve_audit,
+)
 
 router = APIRouter(tags=["accounts"])
 
@@ -94,6 +105,57 @@ def list_accounts(session: SessionDep, current_user: CurrentUser) -> AccountsPub
                 )
             )
     return AccountsPublic(data=summaries, count=len(summaries))
+
+
+@router.get(
+    "/accounts/{account_id}/plan-usage",
+    response_model=AccountPlanUsagePublic,
+    include_in_schema=False,
+)
+def read_plan_usage(
+    account_id: uuid.UUID, session: SessionDep, current_user: CurrentUser
+) -> AccountPlanUsagePublic:
+    require_membership(session, current_user, account_id)
+    account = session.get(Account, account_id)
+    plan = session.get(SubscriptionPlan, account.plan_id) if account else None
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+    start, end = audit_month_bounds(get_datetime_utc())
+    stores = session.exec(
+        select(func.count()).select_from(Store).where(Store.account_id == account_id)
+    ).one()
+    audits = session.exec(
+        select(func.count())
+        .select_from(AuditReservation)
+        .where(
+            AuditReservation.account_id == account_id,
+            AuditReservation.created_at >= start,
+            AuditReservation.created_at < end,
+        )
+    ).one()
+    active = session.exec(
+        select(func.count())
+        .select_from(AuditReservation)
+        .where(
+            AuditReservation.account_id == account_id,
+            col(AuditReservation.status).in_(("reserved", "running")),
+        )
+    ).one()
+    return AccountPlanUsagePublic(
+        plan_id=plan.id,
+        plan_name=plan.name,
+        stores_used=stores,
+        stores_limit=plan.max_stores,
+        audits_used=audits,
+        audits_limit=plan.monthly_audits,
+        audits_remaining=max(0, plan.monthly_audits - audits),
+        active_audits=active,
+        concurrent_limit=min(
+            plan.max_concurrent_audits, settings.AUDIT_MAX_CONCURRENT_PER_ACCOUNT
+        ),
+        max_audit_pages=audit_page_cap(plan),
+        period_end=end,
+    )
 
 
 @router.post(
@@ -251,6 +313,48 @@ def list_account_audit_logs(
     )
 
 
+@router.get(
+    "/accounts/{account_id}/stores/{store_id}/audit-capabilities",
+    response_model=AuditCapabilitiesPublic,
+)
+def get_audit_capabilities(
+    account_id: uuid.UUID,
+    store_id: uuid.UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> AuditCapabilitiesPublic:
+    membership = require_membership(session, current_user, account_id)
+    store = session.exec(
+        select(Store).where(Store.id == store_id, Store.account_id == account_id)
+    ).first()
+    account = session.get(Account, account_id)
+    if store is None or account is None:
+        raise HTTPException(status_code=404, detail="Store not found")
+    plan = session.get(SubscriptionPlan, account.plan_id)
+    max_pages = audit_page_cap(plan) if plan else 0
+    monthly_audits = plan.monthly_audits if plan else 0
+    dispatch_enabled = audit_dispatch_enabled()
+    domain_approved = (
+        store.crawl_approved_at is not None
+        and store.crawl_approved_domain == store.domain
+    )
+    is_owner = membership.role == "owner"
+    return AuditCapabilitiesPublic(
+        dispatch_enabled=dispatch_enabled,
+        can_request=(
+            dispatch_enabled
+            and domain_approved
+            and is_owner
+            and max_pages > 0
+            and monthly_audits > 0
+        ),
+        domain_approved=domain_approved,
+        is_owner=is_owner,
+        max_pages=max_pages,
+        monthly_audits=monthly_audits,
+    )
+
+
 @router.post(
     "/accounts/{account_id}/audit-reservations",
     response_model=AuditReservationPublic,
@@ -287,6 +391,7 @@ def cancel_audit_reservation(
         raise HTTPException(
             status_code=403, detail="Only account owners can cancel audits"
         )
+    session.exec(select(func.pg_advisory_xact_lock(724810624)))
     session.exec(
         select(Account).where(Account.id == account_id).with_for_update()
     ).first()
@@ -305,8 +410,76 @@ def cancel_audit_reservation(
             status_code=409, detail="Audit reservation cannot be cancelled"
         )
     reservation.status = "cancelled"
+    reservation.execution_requested_at = None
+    reservation.retryable_failure = False
     reservation.updated_at = get_datetime_utc()
     session.add(reservation)
     session.commit()
     session.refresh(reservation)
     return reservation
+
+
+@router.get(
+    "/accounts/{account_id}/audit-reservations",
+    response_model=list[AuditReservationPublic],
+)
+def list_audit_reservations(
+    account_id: uuid.UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+    store_id: uuid.UUID | None = None,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+) -> list[AuditReservation]:
+    require_membership(session, current_user, account_id)
+    statement = select(AuditReservation).where(
+        AuditReservation.account_id == account_id
+    )
+    if store_id is not None:
+        statement = statement.where(AuditReservation.store_id == store_id)
+    return list(
+        session.exec(
+            statement.order_by(
+                col(AuditReservation.created_at).desc(), col(AuditReservation.id)
+            )
+            .offset(skip)
+            .limit(limit)
+        ).all()
+    )
+
+
+@router.get(
+    "/accounts/{account_id}/audit-reservations/{reservation_id}/results",
+    response_model=AuditResultsPublic,
+)
+def get_audit_results(
+    account_id: uuid.UUID,
+    reservation_id: uuid.UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> AuditResultsPublic:
+    require_membership(session, current_user, account_id)
+    reservation = session.exec(
+        select(AuditReservation).where(
+            AuditReservation.id == reservation_id,
+            AuditReservation.account_id == account_id,
+        )
+    ).first()
+    if reservation is None:
+        raise HTTPException(status_code=404, detail="Audit reservation not found")
+    pages = session.exec(
+        select(AuditPage)
+        .where(AuditPage.audit_reservation_id == reservation.id)
+        .order_by(col(AuditPage.fetched_at), col(AuditPage.id))
+    ).all()
+    findings = session.exec(
+        select(AuditFinding)
+        .where(AuditFinding.audit_reservation_id == reservation.id)
+        .order_by(col(AuditFinding.created_at), col(AuditFinding.id))
+    ).all()
+    return AuditResultsPublic(
+        reservation_id=reservation.id,
+        status=reservation.status,
+        pages=[AuditPagePublic.model_validate(page) for page in pages],
+        findings=[AuditFindingPublic.model_validate(finding) for finding in findings],
+    )

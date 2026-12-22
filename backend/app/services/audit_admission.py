@@ -5,7 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import update
 from sqlmodel import Session, col, func, select
 
-from app.core.config import settings
+from app.core.config import audit_dispatch_enabled, settings
 from app.models import (
     Account,
     AccountMembership,
@@ -17,6 +17,15 @@ from app.models import (
 
 def audit_page_cap(plan: SubscriptionPlan) -> int:
     return min(plan.max_audit_pages, settings.AUDIT_MAX_PAGES_PER_RUN)
+
+
+def audit_month_bounds(now: datetime) -> tuple[datetime, datetime]:
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if month_start.month == 12:
+        month_end = month_start.replace(year=month_start.year + 1, month=1)
+    else:
+        month_end = month_start.replace(month=month_start.month + 1)
+    return month_start, month_end
 
 
 def reserve_audit(
@@ -41,8 +50,9 @@ def reserve_audit(
         .where(
             col(AuditReservation.status) == "reserved",
             col(AuditReservation.created_at) <= cutoff,
+            col(AuditReservation.attempt_count) == 0,
         )
-        .values(status="expired", updated_at=now)
+        .values(status="expired", updated_at=now, execution_requested_at=None)
     )
     account = session.exec(
         select(Account).where(Account.id == account_id).with_for_update()
@@ -106,11 +116,7 @@ def reserve_audit(
             detail=f"Page limit must be between 1 and {allowed_page_limit}",
         )
 
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    if month_start.month == 12:
-        month_end = month_start.replace(year=month_start.year + 1, month=1)
-    else:
-        month_end = month_start.replace(month=month_start.month + 1)
+    month_start, month_end = audit_month_bounds(now)
 
     monthly_count = session.exec(
         select(func.count())
@@ -163,6 +169,7 @@ def reserve_audit(
         page_limit=page_limit,
         status="reserved",
         approved_domain=store.domain,
+        execution_requested_at=now if audit_dispatch_enabled() else None,
         created_at=now,
         updated_at=now,
     )

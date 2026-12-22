@@ -9,7 +9,7 @@ from celery.signals import (
 )
 from sqlmodel import Session, select
 
-from app.core.config import settings
+from app.core.config import audit_dispatch_enabled, settings
 from app.core.db import engine
 from app.models import JobRun, get_datetime_utc
 
@@ -17,7 +17,7 @@ celery_app = Celery(
     "rooz_seo",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=[],
+    include=["app.tasks.audit"],
 )
 celery_app.conf.update(
     accept_content=["json"],
@@ -29,6 +29,16 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     task_default_queue="rooz-seo",
+    beat_schedule=(
+        {
+            "audit-recovery": {
+                "task": "audit.recover_expired_leases",
+                "schedule": 15.0,
+            }
+        }
+        if audit_dispatch_enabled()
+        else {}
+    ),
 )
 
 

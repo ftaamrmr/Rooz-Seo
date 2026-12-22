@@ -22,6 +22,9 @@ audit scores.
 See [docs/PHASE-1-REPORT.md](docs/PHASE-1-REPORT.md) for what is implemented and
 what remains out of scope.
 
+For a beginner-friendly Arabic local setup and restricted staging checklist,
+see [docs/SETUP-AR.md](docs/SETUP-AR.md).
+
 ## Local development
 
 Requirements: Docker Compose, Python 3.14+, `uv`, and Node.js. The Docker-based
