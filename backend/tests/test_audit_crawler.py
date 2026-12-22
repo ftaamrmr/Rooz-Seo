@@ -496,3 +496,106 @@ def test_json_ld_syntax_findings_are_not_inferred_from_non_200_pages() -> None:
             "https://shop.example.com/", 302, parsed, "shop.example.com"
         )
     )
+
+
+@pytest.mark.parametrize(
+    ("markup", "expected"),
+    [
+        (
+            b'<meta name="robots" content="nosnippet">'
+            b'<meta name="googlebot" content="noindex">'
+            b'<div data-nosnippet="false">private</div>'
+            b'<span data-nosnippet>private</span>'
+            b'<p data-nosnippet>unsupported element</p>',
+            {"geo_googlebot_noindex", "geo_snippet_blocked", "geo_data_nosnippet"},
+        ),
+        (
+            b'<meta name="Googlebot" content="index, MAX-SNIPPET : 0">',
+            {"geo_snippet_blocked"},
+        ),
+        (
+            b'<meta name="robots" content="none">'
+            b'<meta name="googlebot" content="noindex">',
+            set(),
+        ),
+        (
+            b'<meta name="robots" content="xnosnippet, max-snippet:01">'
+            b'<meta name="googlebot-news" content="nosnippet,noindex">'
+            b'<meta name="robots" content="notnoindex,max-snippet:-1">',
+            set(),
+        ),
+        (
+            b'<meta name="robots" content="max-snippet:0.5">',
+            set(),
+        ),
+        (
+            b'<script type="application/ld+json">{"@graph":['
+            b'{"@type":"Product","name":"SENSITIVE-NAME"},'
+            b'{"@type":["Thing","https://schema.org/Product"],"description":"SENSITIVE-DESC"},'
+            b'{"@type":"Organization"},'
+            b'{"@type":"Product","name":{"@value":"name"},"description":["desc"]}'
+            b']}</script>',
+            {"geo_product_name_review", "geo_product_description_review"},
+        ),
+        (
+            b'<script type="application/ld+json">'
+            b'{"@context":{"Product":{"@type":"Product"}},"@type":"Organization",'
+            b'"other":{"@type":"Product"},"name":"real"}</script>',
+            set(),
+        ),
+        (
+            b'<script type="application/ld+json">'
+            b'{"@type":"Product","name":"valid","description":"valid"}</script>'
+            b'<script type="application/ld+json">{"@type":"Product",}</script>'
+            b'<script type="application/ld+json" src="https://external.example/">'
+            b'{"@type":"Product"}</script>',
+            set(),
+        ),
+    ],
+)
+def test_geo_html_reviews_are_literal_and_redacted(
+    markup: bytes, expected: set[str]
+) -> None:
+    from app.services.audit_crawler import _findings_for_page, parse_html
+
+    parsed = parse_html(markup, "text/html")
+    findings = _findings_for_page(
+        "https://shop.example.com/", 200, parsed, "shop.example.com"
+    )
+    geo = [finding for finding in findings if finding.code.startswith("geo_")]
+    assert {finding.code for finding in geo} == expected
+    assert all(finding.severity == "info" for finding in geo)
+    assert all("SENSITIVE" not in finding.evidence for finding in geo)
+    assert all("external.example" not in finding.evidence for finding in geo)
+    assert not any(
+        finding.code.startswith("geo_")
+        for finding in _findings_for_page(
+            "https://shop.example.com/", 302, parsed, "shop.example.com"
+        )
+    )
+
+
+def test_geo_product_reviews_never_inspect_unchecked_or_invalid_blocks() -> None:
+    from app.services.audit_crawler import parse_html
+
+    parsed = parse_html(
+        b'<script type="application/ld+json">{"@type":"Product",}</script>'
+        + b'<script type="application/ld+json">{"a":true}</script>' * 7
+        + b'<script type="application/ld+json">{"@type":"Product"}</script>',
+        "text/html",
+    )
+    assert parsed.invalid_json_ld_blocks == 1
+    assert parsed.unchecked_json_ld_blocks == 1
+    assert parsed.product_nodes_missing_name == 0
+    assert parsed.product_nodes_missing_description == 0
+
+
+def test_geo_robots_meta_uses_exact_directives() -> None:
+    from app.services.audit_crawler import parse_html
+
+    assert not parse_html(
+        b'<meta name="robots" content="notnoindex">', "text/html"
+    ).robots_noindex
+    assert parse_html(
+        b'<meta name="robots" content="none">', "text/html"
+    ).robots_noindex

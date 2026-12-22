@@ -305,6 +305,56 @@ const advice: Partial<Record<string, FindingAdvice>> = {
         "Some blocks were not checked because of analysis limits, incomplete markup, or external sources. Review them without assuming they are invalid.",
     },
   },
+  geo_googlebot_noindex: {
+    ar: {
+      title: "تعليمة noindex مخصصة لـ Googlebot",
+      action: "تحقق من أن استبعاد الصفحة من Google مقصود. أبقِ القيود على صفحات السلة والحساب والصفحات الخاصة.",
+    },
+    en: {
+      title: "Googlebot-specific noindex",
+      action: "Confirm exclusion from Google is intentional. Preserve restrictions on cart, account and private pages.",
+    },
+  },
+  geo_snippet_blocked: {
+    ar: {
+      title: "عرض المقتطف النصي مقيّد",
+      action: "راجع تعليمة nosnippet أو max-snippet:0 مع مطوّر القالب. لا تغيّر قيود الخصوصية أو سياسة النشر دون موافقة صاحب المتجر.",
+    },
+    en: {
+      title: "Text snippet restricted",
+      action: "Review nosnippet or max-snippet:0 with your theme developer. Preserve privacy and publication choices unless the owner approves a change.",
+    },
+  },
+  geo_data_nosnippet: {
+    ar: {
+      title: "أجزاء من الصفحة تحمل data-nosnippet",
+      action: "تحقق من أن أجزاء المحتوى التي لا تريد عرضها في المقتطفات محددة عمدًا؛ لا تزل التعليمة عشوائيًا.",
+    },
+    en: {
+      title: "Page elements have data-nosnippet",
+      action: "Check that content excluded from snippets is identified intentionally; do not remove the attribute blindly.",
+    },
+  },
+  geo_product_name_review: {
+    ar: {
+      title: "مراجعة اسم المنتج في البيانات المنظمة",
+      action: "افحص تعريف Product للتأكد من أن الاسم الصحيح موجود ويطابق محتوى الصفحة. لم يتم توسيع السياق أو الأسماء المستعارة.",
+    },
+    en: {
+      title: "Review product name in structured data",
+      action: "Check that the actual product name is represented and matches the page. Context and aliases were not expanded.",
+    },
+  },
+  geo_product_description_review: {
+    ar: {
+      title: "مراجعة وصف المنتج في البيانات المنظمة",
+      action: "راجع حقل الوصف المناسب في تعريف Product، مع التأكد من أنه يطابق الحقائق الظاهرة في الصفحة؛ هذا ليس شرطًا للظهور في الذكاء الاصطناعي.",
+    },
+    en: {
+      title: "Review product description in structured data",
+      action: "Review the relevant description field in the Product declaration for consistency with visible facts. This is not an AI visibility requirement.",
+    },
+  },
   robots_noindex: {
     ar: {
       title: "الصفحة تحمل noindex",
@@ -428,6 +478,11 @@ export function findingDestination(code: string, language: Language) {
       "robots_noindex",
       "json_ld_invalid",
       "json_ld_unchecked",
+      "geo_googlebot_noindex",
+      "geo_snippet_blocked",
+      "geo_data_nosnippet",
+      "geo_product_name_review",
+      "geo_product_description_review",
     ].includes(code)
   )
     return d.technical

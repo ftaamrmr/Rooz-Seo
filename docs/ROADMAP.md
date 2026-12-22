@@ -68,6 +68,12 @@
   durable trial quotas, a fixed-host provider and editable copy-only output.
   Verify provider behavior and operational/data-handling gates before
   activation; no AI keyword-ranking or factual verification claims.
+- GEO readiness reviews reuse existing HTTP 200 HTML evidence (indexing and
+  snippet meta controls, data-nosnippet elements, missing titles/descriptions/
+  headings, canonical issues and literal JSON-LD Product name/description
+  review hints). No additional provider requests, artificial visibility score,
+  robots.txt/header evaluation or LLM citation measurement. See
+  [GEO-READINESS.md](GEO-READINESS.md).
 - Do not present model-generated content as verified metrics.
 
 ## Phase 5 — Commercial operations

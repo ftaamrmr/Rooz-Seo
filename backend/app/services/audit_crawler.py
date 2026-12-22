@@ -1,4 +1,5 @@
 import json
+import re
 import socket
 import ssl
 from collections import deque
@@ -63,6 +64,11 @@ class ParsedPage:
     links: list[str]
     invalid_json_ld_blocks: int = 0
     unchecked_json_ld_blocks: int = 0
+    googlebot_noindex: bool = False
+    snippet_blocked: bool = False
+    data_nosnippet_elements: int = 0
+    product_nodes_missing_name: int = 0
+    product_nodes_missing_description: int = 0
 
 
 @dataclass(frozen=True)
@@ -101,6 +107,52 @@ def _json_nesting_exceeds_limit(value: str) -> bool:
     return False
 
 
+def _has_robots_directive(content: str, directive: str) -> bool:
+    # Do not match a directive hidden inside an unrelated token or value.
+    return directive in re.split(r"[,\s]+", content.lower())
+
+
+def _blocks_text_snippet(content: str) -> bool:
+    return _has_robots_directive(content, "nosnippet") or bool(
+        re.search(r"(?:^|[,\s])max-snippet\s*:\s*0+(?=$|[,\s])", content.lower())
+    )
+
+
+_PRODUCT_TYPES = ("Product", "https://schema.org/Product", "http://schema.org/Product")
+
+
+def _missing_literal_field(node: dict[str, object], key: str) -> bool:
+    value = node.get(key)
+    # Do not treat complex JSON-LD value objects or language maps as absent.
+    return value is None or (isinstance(value, str) and not value.strip()) or value == []
+
+
+def _review_product_declarations(document: object) -> tuple[int, int]:
+    """Inspect literal top-level/@graph Product declarations, not JSON-LD semantics."""
+    pending: list[object] = [document]
+    missing_name = 0
+    missing_description = 0
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list):
+            pending.extend(node)
+        elif isinstance(node, dict):
+            graph = node.get("@graph")
+            if isinstance(graph, (list, dict)):
+                pending.append(graph)
+            declared = node.get("@type")
+            types = declared if isinstance(declared, list) else [declared]
+            if any(
+                isinstance(value, str) and value in _PRODUCT_TYPES
+                for value in types
+            ):
+                # These are literal fields only. Aliases and @nest may supply
+                # them semantically; this is a review hint, never validation.
+                missing_name += int(_missing_literal_field(node, "name"))
+                missing_description += int(_missing_literal_field(node, "description"))
+    return missing_name, missing_description
+
+
 class _SEOParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -108,6 +160,11 @@ class _SEOParser(HTMLParser):
         self.description: str | None = None
         self.canonical: str | None = None
         self.robots_noindex = False
+        self.googlebot_noindex = False
+        self.snippet_blocked = False
+        self.data_nosnippet_elements = 0
+        self.product_nodes_missing_name = 0
+        self.product_nodes_missing_description = 0
         self.h1_count = 0
         self.links: list[str] = []
         self._in_title = False
@@ -121,6 +178,8 @@ class _SEOParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {key.lower(): value for key, value in attrs}
+        if tag in {"div", "span", "section"} and "data-nosnippet" in attributes:
+            self.data_nosnippet_elements += 1
         if tag == "title":
             self._in_title = True
         elif (
@@ -144,8 +203,16 @@ class _SEOParser(HTMLParser):
             content = (attributes.get("content") or "").strip()
             if name == "description" and self.description is None:
                 self.description = content[:2000]
-            elif name == "robots" and "noindex" in content.lower():
-                self.robots_noindex = True
+            elif name in {"robots", "googlebot"}:
+                noindex = _has_robots_directive(content, "noindex") or (
+                    _has_robots_directive(content, "none")
+                )
+                if name == "robots" and noindex:
+                    self.robots_noindex = True
+                elif name == "googlebot" and noindex:
+                    self.googlebot_noindex = True
+                if _blocks_text_snippet(content):
+                    self.snippet_blocked = True
         elif tag == "link":
             rel = (attributes.get("rel") or "").lower().split()
             href = attributes.get("href")
@@ -167,14 +234,19 @@ class _SEOParser(HTMLParser):
                     self.unchecked_json_ld_blocks += 1
                 else:
                     try:
-                        # Syntax only: do not evaluate scripts, expand JSON-LD,
-                        # resolve remote contexts, or retain document values.
-                        json.loads(
+                        # Syntax and literal field hints only. No script execution,
+                        # context expansion, remote fetch, or raw value retention.
+                        value = json.loads(
                             document,
                             parse_int=str,
                             parse_float=str,
                             parse_constant=_reject_json_constant,
                         )
+                        missing_name, missing_description = _review_product_declarations(
+                            value
+                        )
+                        self.product_nodes_missing_name += missing_name
+                        self.product_nodes_missing_description += missing_description
                     except RecursionError:
                         self.unchecked_json_ld_blocks += 1
                     except ValueError:
@@ -231,6 +303,11 @@ def parse_html(body: bytes, content_type: str | None) -> ParsedPage:
         links=parser.links,
         invalid_json_ld_blocks=parser.invalid_json_ld_blocks,
         unchecked_json_ld_blocks=parser.unchecked_json_ld_blocks,
+        googlebot_noindex=parser.googlebot_noindex,
+        snippet_blocked=parser.snippet_blocked,
+        data_nosnippet_elements=parser.data_nosnippet_elements,
+        product_nodes_missing_name=parser.product_nodes_missing_name,
+        product_nodes_missing_description=parser.product_nodes_missing_description,
     )
 
 
@@ -617,6 +694,51 @@ def _findings_for_page(
                     )
                 )
     if status_code == 200:
+        if parsed.googlebot_noindex and not parsed.robots_noindex:
+            findings.append(
+                CrawlFinding(
+                    url,
+                    "geo_googlebot_noindex",
+                    "info",
+                    "Googlebot HTML meta tag contains noindex or none",
+                )
+            )
+        if parsed.snippet_blocked:
+            findings.append(
+                CrawlFinding(
+                    url,
+                    "geo_snippet_blocked",
+                    "info",
+                    "Robots/Googlebot HTML meta tag contains nosnippet or max-snippet:0",
+                )
+            )
+        if parsed.data_nosnippet_elements:
+            findings.append(
+                CrawlFinding(
+                    url,
+                    "geo_data_nosnippet",
+                    "info",
+                    f"data-nosnippet present on {parsed.data_nosnippet_elements} div/span/section element(s)",
+                )
+            )
+        if parsed.product_nodes_missing_name:
+            findings.append(
+                CrawlFinding(
+                    url,
+                    "geo_product_name_review",
+                    "info",
+                    f"{parsed.product_nodes_missing_name} literal Product declaration(s) without a nonempty literal name field",
+                )
+            )
+        if parsed.product_nodes_missing_description:
+            findings.append(
+                CrawlFinding(
+                    url,
+                    "geo_product_description_review",
+                    "info",
+                    f"{parsed.product_nodes_missing_description} literal Product declaration(s) without a nonempty literal description field",
+                )
+            )
         if parsed.invalid_json_ld_blocks:
             findings.append(
                 CrawlFinding(
@@ -638,7 +760,7 @@ def _findings_for_page(
     if parsed.robots_noindex:
         findings.append(
             CrawlFinding(
-                url, "robots_noindex", "info", "Page includes noindex directive"
+                url, "robots_noindex", "info", "Robots meta tag contains noindex or none"
             )
         )
     return findings

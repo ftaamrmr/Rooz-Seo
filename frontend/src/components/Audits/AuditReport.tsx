@@ -8,6 +8,7 @@ import {
 import { useState } from "react"
 import type { AuditResultsPublic } from "@/client"
 import { ActionChecklist } from "@/components/Audits/ActionChecklist"
+import { GeoReadinessPanel } from "@/components/Audits/GeoReadinessPanel"
 import { useLanguage } from "@/components/LanguageProvider"
 import { selectPlanTasks } from "@/lib/action-plan"
 import {
@@ -19,12 +20,14 @@ import {
 } from "@/lib/audit-report"
 
 import { downloadCsv } from "@/lib/csv-export"
+import { deriveGeoReadiness } from "@/lib/geo-readiness"
 
 const repairCopy = {
   ar: {
     all: "جميع الملاحظات",
     priority: "ذات أولوية",
     other: "مراجعات أخرى",
+    geo: "ملاحظات GEO",
     download: "تنزيل خطة الإصلاح CSV",
     noMatches: "لا توجد ملاحظات ضمن هذا التصنيف.",
     issue: "المشكلة",
@@ -43,6 +46,7 @@ const repairCopy = {
     all: "All findings",
     priority: "Priority only",
     other: "Other reviews",
+    geo: "GEO notes",
     download: "Download repair plan CSV",
     noMatches: "No findings in this category.",
     issue: "Issue",
@@ -59,7 +63,7 @@ const repairCopy = {
   },
 } as const
 
-type RepairFilter = "all" | "priority" | "other"
+type RepairFilter = "all" | "priority" | "other" | "geo"
 
 export function AuditReport({ report }: { report: AuditResultsPublic }) {
   const { language } = useLanguage()
@@ -67,6 +71,7 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
   const plan = repairCopy[language]
   const [filter, setFilter] = useState<RepairFilter>("all")
   const groups = groupFindings(report.findings)
+  const geo = deriveGeoReadiness(report)
   const tasks =
     report.status === "completed"
       ? selectPlanTasks(
@@ -95,7 +100,7 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
       : severity === "warning"
         ? c.warning
         : c.info
-  const visibleGroups = groups.filter(
+  const visibleGroups = filter === "geo" ? groupFindings(geo.findings) : groups.filter(
     (group) =>
       filter === "all" ||
       (filter === "priority"
@@ -111,6 +116,7 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
       label: plan.other,
       count: report.findings.length - priorityCount,
     },
+    { key: "geo", label: plan.geo, count: geo.findings.length },
   ]
   function exportPlan() {
     const rows: (string | number)[][] = [
@@ -189,6 +195,7 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
             scope="technical"
             key={report.reservation_id}
           />
+          <GeoReadinessPanel report={report} onReview={() => setFilter("geo")} />
           <section className="rounded-2xl border bg-card">
             <div className="border-b p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
