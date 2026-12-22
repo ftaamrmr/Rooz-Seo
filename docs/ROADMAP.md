@@ -1,6 +1,6 @@
 # Roadmap
 
-## Phase 1 — SaaS foundation (this release)
+## Phase 1 — SaaS foundation (implemented on development branches)
 
 - Tenant accounts, owner/member membership model, Salla store onboarding, and
   tenant isolation.
@@ -14,14 +14,17 @@
 
 - Before public launch, add abuse monitoring and verify store ownership through
   a supported challenge or official platform authorization for self-service.
-  Admin-approved exact domains and bounded, disabled-by-default reservations
-  are available, but no audit execution or crawling exists.
+  Admin-approved exact domains, bounded reservations, a pinned crawler and
+  opt-in background audit execution are implemented on the development branch.
+  All audit flags remain off by default until release gates are met.
 - Define auditable page/site scope, crawl budgets, retention, queue retry rules,
   and result schemas.
 - Implement safe URL resolution, DNS/IP pinning, redirect validation, and
   resource limits before enabling a crawler.
 - Add deterministic technical checks and job progress/result persistence.
-- Add merchant-visible loading, partial-failure, and empty states.
+- Merchant audit workspace: tenant-scoped capability checks, audit history,
+  persisted findings, partial and empty states, Arabic/English deterministic
+  recommendations. Verify full CI before release.
 
 ## Phase 3 — Store and analytics integrations
 
@@ -33,8 +36,8 @@
 
 ## Phase 4 — Findings and GEO
 
-- Add product/page-level findings, evidence-backed recommendations, and
-  Arabic/English reports.
+- The technical audit workspace includes deterministic page-level advice.
+  Add Salla product findings, richer reports and GEO-specific evidence next.
 - Introduce AI provider adapters only after deterministic evidence pipelines,
   data-minimization rules, and prompt/output safety controls are defined.
 - Do not present model-generated content as verified metrics.

@@ -404,6 +404,16 @@ class AuditReservationPublic(SQLModel):
     page_limit: int
     status: str
     created_at: datetime
+    execution_requested_at: datetime | None
+
+
+class AuditCapabilitiesPublic(SQLModel):
+    dispatch_enabled: bool
+    can_request: bool
+    domain_approved: bool
+    is_owner: bool
+    max_pages: int
+    monthly_audits: int
 
 
 class AuditReservationCreate(SQLModel):

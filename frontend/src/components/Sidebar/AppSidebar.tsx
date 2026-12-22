@@ -32,7 +32,7 @@ export function AppSidebar() {
   const items: Item[] = [
     { icon: Gauge, title: t("dashboard"), path: "/" },
     { icon: Store, title: t("stores"), path: "/stores" },
-    { icon: ScanSearch, title: t("audits"), path: "/", enabled: false },
+    { icon: ScanSearch, title: t("audits"), path: "/audits" },
     { icon: Settings, title: t("technical"), path: "/", enabled: false },
     { icon: PackageSearch, title: t("products"), path: "/", enabled: false },
     { icon: Sparkles, title: t("geo"), path: "/", enabled: false },

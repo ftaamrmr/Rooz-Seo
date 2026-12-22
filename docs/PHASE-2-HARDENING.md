@@ -1,8 +1,8 @@
 # Phase 2: audit execution hardening (development)
 
 This incremental development change is based on draft PR #5. It implements
-opt-in background dispatch, but does not enable crawling, integrate with Salla,
-or implement a merchant UI.
+opt-in background dispatch and a merchant audit workspace, but does not
+enable crawling or integrate with Salla.
 
 - Request attempts are charged durably before DNS/network activity, including
   redirects. Failed attempts or worker crashes do not refund the budget.
@@ -26,7 +26,7 @@ No live crawling or production database access is necessary to run these tests.
 Remaining: verify dispatch and scheduling end-to-end, owner verification,
 network isolation and hard wall-clock timeouts (socket idle timeouts alone are
 not sufficient), robots policy, redirect and DNS race regression tests, concurrent
-revocation/plan-change tests, merchant-facing report UI, deployment validation,
+revocation/plan-change tests, merchant report end-to-end validation, deployment validation,
 and comprehensive secret/dependency/security scans. An in-flight socket cannot
 be instantly revoked; limits are rechecked before each new connection.
 
@@ -54,3 +54,16 @@ deadlines, robots policy, or outbound network isolation.
 
 Before testing, stop old workers and use only a disposable PostgreSQL/Redis
 environment with mock HTTP transport. No real store crawling is required.
+
+
+## Merchant workspace
+
+The audit workspace reads capabilities for the selected store from its own
+account, shows saved reports with real pages/findings, and allows creating
+an explicit bounded request only if the server says the store is eligible.
+Capability snapshots are not authorization: reservation admission and execution
+still recheck all guards. Historic reservations without an execution request
+are labeled as reserved rather than queued. Members can read reports but not
+request or cancel audits. Findings are grouped by recorded severity/code with
+Arabic/English deterministic guidance; no AI-generated scores or invented
+metrics are used.

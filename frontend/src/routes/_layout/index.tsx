@@ -44,9 +44,6 @@ function Dashboard() {
     <div className="space-y-8">
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
-          <p className="mb-2 text-sm font-medium text-primary">
-            {t("phaseOne")}
-          </p>
           <h1 className="text-3xl font-semibold tracking-tight">
             {t("welcome")}, {currentUser?.full_name || currentUser?.email}
           </h1>
@@ -128,9 +125,6 @@ function Dashboard() {
           <section className="rounded-2xl border bg-card">
             <div className="flex items-center justify-between border-b px-5 py-4">
               <h2 className="font-semibold">{t("latestActivity")}</h2>
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                {t("phaseOne")}
-              </span>
             </div>
             {storesQuery.isPending ? (
               <div className="space-y-3 p-5">
@@ -163,17 +157,14 @@ function Dashboard() {
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-                      {t("auditUnavailable")}
-                    </span>
+                    <Link to="/audits" search={{ store: store.id }} className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+                      {t("audits")}
+                    </Link>
                   </div>
                 ))}
               </div>
             )}
           </section>
-          <p className="text-sm text-muted-foreground">
-            {t("phaseOneDescription")}
-          </p>
         </>
       )}
     </div>

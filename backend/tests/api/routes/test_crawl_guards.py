@@ -74,6 +74,21 @@ def test_approval_and_audit_limits(
     url = f"{settings.API_V1_STR}/accounts/{account.id}/audit-reservations"
     approval = f"{settings.API_V1_STR}/admin/stores/{store.id}/crawl-approval"
     body = {"store_id": str(store.id), "page_limit": 4}
+    capability_url = (
+        f"{settings.API_V1_STR}/accounts/{account.id}"
+        f"/stores/{store.id}/audit-capabilities"
+    )
+    assert client.get(capability_url, headers=outsider_headers).status_code == 404
+    capability = client.get(capability_url, headers=owner_headers)
+    assert capability.status_code == 200
+    assert capability.json() == {
+        "dispatch_enabled": False,
+        "can_request": False,
+        "domain_approved": False,
+        "is_owner": True,
+        "max_pages": 4,
+        "monthly_audits": 2,
+    }
 
     assert client.post(url, headers=outsider_headers, json=body).status_code == 404
     assert client.post(url, headers=owner_headers, json=body).status_code == 503
@@ -93,7 +108,7 @@ def test_approval_and_audit_limits(
     results_url = f"{url}/{first.json()['id']}/results"
     assert client.get(url, headers=outsider_headers).status_code == 404
     assert client.get(results_url, headers=outsider_headers).status_code == 404
-    other_account, _ = new_account(db, outsider_id)
+    other_account, other_store = new_account(db, outsider_id)
     other_results_url = (
         f"{settings.API_V1_STR}/accounts/{other_account.id}"
         f"/audit-reservations/{first.json()['id']}/results"
@@ -102,6 +117,18 @@ def test_approval_and_audit_limits(
     listed = client.get(url, headers=owner_headers)
     assert listed.status_code == 200
     assert [row["id"] for row in listed.json()] == [first.json()["id"]]
+    assert first.json()["execution_requested_at"] is None
+    assert client.get(
+        url, headers=owner_headers, params={"store_id": str(store.id)}
+    ).json() == listed.json()
+    assert client.get(
+        url, headers=owner_headers, params={"store_id": str(other_store.id)}
+    ).json() == []
+    assert client.get(
+        f"{settings.API_V1_STR}/accounts/{other_account.id}"
+        f"/stores/{store.id}/audit-capabilities",
+        headers=outsider_headers,
+    ).status_code == 404
     results = client.get(results_url, headers=owner_headers)
     assert results.status_code == 200
     assert results.json()["status"] == "reserved"
@@ -117,10 +144,14 @@ def test_approval_and_audit_limits(
     db.commit()
     monkeypatch.setattr(settings, "AUDIT_CRAWLING_ENABLED", True)
     monkeypatch.setattr(settings, "AUDIT_DISPATCH_ENABLED", True)
+    capability = client.get(capability_url, headers=owner_headers).json()
+    assert capability["dispatch_enabled"] and capability["can_request"]
+    assert capability["domain_approved"]
     second = client.post(url, headers=owner_headers, json=body)
     assert second.status_code == 201
     queued = db.get(AuditReservation, uuid.UUID(second.json()["id"]))
     assert queued is not None and queued.execution_requested_at is not None
+    assert second.json()["execution_requested_at"] is not None
     cancel_url = f"{url}/{second.json()['id']}"
     assert client.delete(cancel_url, headers=outsider_headers).status_code == 404
     assert client.delete(cancel_url, headers=owner_headers).status_code == 200
@@ -164,11 +195,21 @@ def test_admin_plan_and_domain_controls(
     url = f"{settings.API_V1_STR}/accounts/{account.id}/audit-reservations"
     body = {"store_id": str(store.id), "page_limit": 3}
     assert client.post(url, headers=member_headers, json=body).status_code == 403
+    capability_url = (
+        f"{settings.API_V1_STR}/accounts/{account.id}"
+        f"/stores/{store.id}/audit-capabilities"
+    )
+    capability = client.get(capability_url, headers=member_headers)
+    assert capability.status_code == 200
+    assert not capability.json()["is_owner"]
+    assert not capability.json()["can_request"]
+    assert capability.json()["max_pages"] == 2
     assert client.post(url, headers=headers, json=body).status_code == 422
     db.refresh(store)
     store.domain = "different.example.com"
     db.add(store)
     db.commit()
+    assert not client.get(capability_url, headers=headers).json()["domain_approved"]
     assert (
         client.post(url, headers=headers, json={**body, "page_limit": 1}).status_code
         == 403
