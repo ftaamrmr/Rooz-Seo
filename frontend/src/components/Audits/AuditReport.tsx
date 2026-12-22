@@ -7,7 +7,9 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import type { AuditResultsPublic } from "@/client"
+import { ActionChecklist } from "@/components/Audits/ActionChecklist"
 import { useLanguage } from "@/components/LanguageProvider"
+import { selectPlanTasks } from "@/lib/action-plan"
 import {
   auditCopy,
   findingAdvice,
@@ -65,6 +67,24 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
   const plan = repairCopy[language]
   const [filter, setFilter] = useState<RepairFilter>("all")
   const groups = groupFindings(report.findings)
+  const tasks =
+    report.status === "completed"
+      ? selectPlanTasks(
+          report.findings.map((finding) => ({
+            target: finding.url,
+            subject: finding.url,
+            code: finding.code,
+            priority:
+              finding.severity === "critical"
+                ? 0
+                : finding.severity === "warning"
+                  ? 1
+                  : 2,
+            ...findingAdvice(finding.code, language),
+            destination: findingDestination(finding.code, language),
+          })),
+        )
+      : []
   const priorityCount = report.findings.filter(
     (finding) =>
       finding.severity === "critical" || finding.severity === "warning",
@@ -164,6 +184,11 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
               </article>
             ))}
           </div>
+          <ActionChecklist
+            tasks={tasks}
+            scope="technical"
+            key={report.reservation_id}
+          />
           <section className="rounded-2xl border bg-card">
             <div className="border-b p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">

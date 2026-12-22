@@ -1,3 +1,4 @@
+import json
 import socket
 import ssl
 from collections import deque
@@ -16,6 +17,9 @@ MAX_REDIRECTS_PER_PAGE = 5
 MAX_CRAWL_SECONDS = 900
 MAX_LINKS_PER_PAGE = 1000
 READ_CHUNK_BYTES = 64 * 1024
+MAX_JSON_LD_BLOCKS = 8
+MAX_JSON_LD_CHARS = 64 * 1024
+MAX_JSON_LD_DEPTH = 64
 
 
 class CrawlFetchError(ValueError):
@@ -57,6 +61,8 @@ class ParsedPage:
     canonical_url: str | None
     robots_noindex: bool
     links: list[str]
+    invalid_json_ld_blocks: int = 0
+    unchecked_json_ld_blocks: int = 0
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,34 @@ class CrawlFinding:
     code: str
     severity: str
     evidence: str
+
+
+def _reject_json_constant(_value: str) -> None:
+    # NaN and Infinity are accepted by Python's decoder, but are not JSON.
+    raise ValueError("Invalid JSON constant")
+
+
+def _json_nesting_exceeds_limit(value: str) -> bool:
+    depth = 0
+    in_string = False
+    escaped = False
+    for character in value:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+        elif character == '"':
+            in_string = True
+        elif character in "[{":
+            depth += 1
+            if depth > MAX_JSON_LD_DEPTH:
+                return True
+        elif character in "]}":
+            depth = max(0, depth - 1)
+    return False
 
 
 class _SEOParser(HTMLParser):
@@ -77,11 +111,32 @@ class _SEOParser(HTMLParser):
         self.h1_count = 0
         self.links: list[str] = []
         self._in_title = False
+        self._json_ld_blocks = 0
+        self._json_ld_active = False
+        self._json_ld_skip = False
+        self._json_ld_parts: list[str] = []
+        self._json_ld_chars = 0
+        self.invalid_json_ld_blocks = 0
+        self.unchecked_json_ld_blocks = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {key.lower(): value for key, value in attrs}
         if tag == "title":
             self._in_title = True
+        elif (
+            tag == "script"
+            and (attributes.get("type") or "").split(";", 1)[0].strip().lower()
+            == "application/ld+json"
+        ):
+            self._json_ld_blocks += 1
+            self._json_ld_active = True
+            self._json_ld_skip = (
+                self._json_ld_blocks > MAX_JSON_LD_BLOCKS or "src" in attributes
+            )
+            self._json_ld_parts = []
+            self._json_ld_chars = 0
+            if self._json_ld_skip:
+                self.unchecked_json_ld_blocks += 1
         elif tag == "h1":
             self.h1_count += 1
         elif tag == "meta":
@@ -105,10 +160,48 @@ class _SEOParser(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "title":
             self._in_title = False
+        elif tag == "script" and self._json_ld_active:
+            if not self._json_ld_skip:
+                document = "".join(self._json_ld_parts)
+                if _json_nesting_exceeds_limit(document):
+                    self.unchecked_json_ld_blocks += 1
+                else:
+                    try:
+                        # Syntax only: do not evaluate scripts, expand JSON-LD,
+                        # resolve remote contexts, or retain document values.
+                        json.loads(
+                            document,
+                            parse_int=str,
+                            parse_float=str,
+                            parse_constant=_reject_json_constant,
+                        )
+                    except RecursionError:
+                        self.unchecked_json_ld_blocks += 1
+                    except ValueError:
+                        self.invalid_json_ld_blocks += 1
+            self._json_ld_active = False
+            self._json_ld_parts = []
 
     def handle_data(self, data: str) -> None:
-        if self._in_title:
+        if self._json_ld_active:
+            if not self._json_ld_skip:
+                self._json_ld_chars += len(data)
+                if self._json_ld_chars > MAX_JSON_LD_CHARS:
+                    self._json_ld_skip = True
+                    self._json_ld_parts = []
+                    self.unchecked_json_ld_blocks += 1
+                else:
+                    self._json_ld_parts.append(data)
+        elif self._in_title:
             self.title_parts.append(data)
+
+    def finish_json_ld(self) -> None:
+        # An unterminated script may be incomplete markup rather than invalid
+        # JSON. Record an unchecked block instead of inferring a syntax error.
+        if self._json_ld_active and not self._json_ld_skip:
+            self.unchecked_json_ld_blocks += 1
+        self._json_ld_parts = []
+        self._json_ld_active = False
 
 
 def parse_html(body: bytes, content_type: str | None) -> ParsedPage:
@@ -127,6 +220,7 @@ def parse_html(body: bytes, content_type: str | None) -> ParsedPage:
     except LookupError:
         decoded = body.decode("utf-8", errors="replace")
     parser.feed(decoded)
+    parser.finish_json_ld()
     title = " ".join(" ".join(parser.title_parts).split())[:1000] or None
     return ParsedPage(
         title=title,
@@ -135,6 +229,8 @@ def parse_html(body: bytes, content_type: str | None) -> ParsedPage:
         canonical_url=parser.canonical,
         robots_noindex=parser.robots_noindex,
         links=parser.links,
+        invalid_json_ld_blocks=parser.invalid_json_ld_blocks,
+        unchecked_json_ld_blocks=parser.unchecked_json_ld_blocks,
     )
 
 
@@ -520,6 +616,25 @@ def _findings_for_page(
                         f"Canonical points to {normalized}",
                     )
                 )
+    if status_code == 200:
+        if parsed.invalid_json_ld_blocks:
+            findings.append(
+                CrawlFinding(
+                    url,
+                    "json_ld_invalid",
+                    "warning",
+                    f"Invalid JSON syntax in {parsed.invalid_json_ld_blocks} inline JSON-LD block(s)",
+                )
+            )
+        if parsed.unchecked_json_ld_blocks:
+            findings.append(
+                CrawlFinding(
+                    url,
+                    "json_ld_unchecked",
+                    "info",
+                    f"{parsed.unchecked_json_ld_blocks} JSON-LD block(s) not checked within syntax limits",
+                )
+            )
     if parsed.robots_noindex:
         findings.append(
             CrawlFinding(

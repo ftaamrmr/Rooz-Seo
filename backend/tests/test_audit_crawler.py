@@ -407,3 +407,58 @@ def test_crawl_records_fetch_error_without_following_external_links(
     assert charged == [url, url + "item"]
     assert len(pages) == saved.call_count == 2
     assert any(finding.code == "page_fetch_failed" for finding in findings)
+
+
+@pytest.mark.parametrize(
+    ("markup", "invalid", "unchecked"),
+    [
+        (b'<script type="application/ld+json">{"@context":"https://example.org"}</script>', 0, 0),
+        (b'<script type="application/ld+json">{"name": "broken",}</script>', 1, 0),
+        (b'<script type="application/ld+json">{"number": NaN}</script>', 1, 0),
+        (b'<script type="application/ld+json"></script>', 1, 0),
+        (b'<script type="application/json">not json</script>', 0, 0),
+        (b'<script type="application/ld+json" src="https://external.example/">bad</script>', 0, 1),
+        (b'<script type="application/ld+json">{"unfinished":', 0, 1),
+        (b'<script type="application/ld+json">{"large":"' + b"x" * (64 * 1024) + b'"}</script>', 0, 1),
+        (b'<script type="application/ld+json">{}</script>' * 9, 0, 1),
+        (b'<script type="application/ld+json">' + b"[" * 2000 + b"0" + b"]" * 2000 + b"</script>", 0, 1),
+        (b'<script type="application/ld+json">{"number":' + b"9" * 5000 + b"}</script>", 0, 0),
+        (b'<script type="application/ld+json">{"text":"' + b"[" * 100 + b'"}</script>', 0, 0),
+    ],
+)
+def test_json_ld_syntax_checks_are_bounded_and_redacted(
+    markup: bytes, invalid: int, unchecked: int
+) -> None:
+    from app.services.audit_crawler import _findings_for_page, parse_html
+
+    parsed = parse_html(markup, "text/html")
+    assert parsed.invalid_json_ld_blocks == invalid
+    assert parsed.unchecked_json_ld_blocks == unchecked
+    findings = [
+        finding
+        for finding in _findings_for_page(
+            "https://shop.example.com/", 200, parsed, "shop.example.com"
+        )
+        if finding.code.startswith("json_ld_")
+    ]
+    assert {finding.code for finding in findings} == (
+        ({"json_ld_invalid"} if invalid else set())
+        | ({"json_ld_unchecked"} if unchecked else set())
+    )
+    assert all("external.example" not in finding.evidence for finding in findings)
+    assert all("broken" not in finding.evidence for finding in findings)
+
+
+def test_json_ld_syntax_findings_are_not_inferred_from_non_200_pages() -> None:
+    from app.services.audit_crawler import _findings_for_page, parse_html
+
+    parsed = parse_html(
+        b'<script type="application/ld+json">not JSON</script>', "text/html"
+    )
+    assert parsed.invalid_json_ld_blocks == 1
+    assert not any(
+        finding.code.startswith("json_ld_")
+        for finding in _findings_for_page(
+            "https://shop.example.com/", 302, parsed, "shop.example.com"
+        )
+    )

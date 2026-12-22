@@ -35,7 +35,8 @@
   implemented. Fixed-host Salla identity verification is implemented with
   mocked transport tests. A disabled-by-default single-merchant signed
   demo ingress, owner-checked link endpoint, hard-deadline fixed provider
-  transport and one-page read-only product sync/report are implemented.
+  transport and read-only product sync/report are implemented (one page by
+  default; optional bounded inspection of up to three pages/60 products).
   All demo flags are disabled. Real SDK bootstrap, production ingress,
   deployment egress isolation, full catalog/plan quotas, key rotation,
   refresh and live demo-store tests are release gates in [SALLA-INTEGRATION.md](SALLA-INTEGRATION.md).
@@ -46,9 +47,19 @@
 ## Phase 4 — Findings and GEO
 
 - The technical audit workspace includes deterministic page-level advice.
-  A gated first-page Salla product report is implemented and tested with
+  A gated bounded Salla product report is implemented and tested with
   synthetic provider responses. Verify with a real demo store, then extend
   coverage, richer reports and GEO-specific evidence.
+- Daily action plans are derived from a selected completed technical report or
+  the saved authorized Salla product sample. Select up to three distinct
+  pages/products with at most three recorded checks per target, ordered by
+  priority. Checkboxes are temporary review marks, not verified fixes,
+  persisted tasks, notifications or a daily scheduler.
+- Inline JSON-LD syntax checks use already-fetched HTTP 200 HTML, at most
+  eight inline blocks, 64 Ki characters per block, and a nesting limit of 64. Record invalid syntax
+  and unchecked blocks separately. Never execute scripts, fetch external
+  sources/contexts, or retain raw JSON-LD. This is not a schema validator,
+  rich-results test, factual content check or AI-visibility metric.
 - Introduce AI provider adapters only after deterministic evidence pipelines,
   data-minimization rules, and prompt/output safety controls are defined.
 - Do not present model-generated content as verified metrics.

@@ -281,6 +281,30 @@ const advice: Partial<Record<string, FindingAdvice>> = {
         "Confirm that the other page is the intended preferred version before changing the tag.",
     },
   },
+  json_ld_invalid: {
+    ar: {
+      title: "خطأ في صياغة JSON-LD",
+      action:
+        "اطلب من مطوّر القالب تصحيح صياغة البيانات المنظمة. هذا فحص لصحة JSON فقط، وليس تأكيدًا لأهلية النتائج المنسقة أو ظهور الذكاء الاصطناعي.",
+    },
+    en: {
+      title: "Invalid JSON-LD syntax",
+      action:
+        "Ask your theme developer to correct the structured data syntax. This checks JSON syntax only, not rich result eligibility or AI visibility.",
+    },
+  },
+  json_ld_unchecked: {
+    ar: {
+      title: "بيانات JSON-LD تحتاج مراجعة",
+      action:
+        "بعض الكتل لم تُفحص بسبب حدود التحليل أو عدم اكتمالها أو كونها خارجية. راجعها دون اعتبارها أخطاء مؤكدة.",
+    },
+    en: {
+      title: "JSON-LD needs review",
+      action:
+        "Some blocks were not checked because of analysis limits, incomplete markup, or external sources. Review them without assuming they are invalid.",
+    },
+  },
   robots_noindex: {
     ar: {
       title: "الصفحة تحمل noindex",
@@ -402,6 +426,8 @@ export function findingDestination(code: string, language: Language) {
       "canonical_out_of_scope",
       "canonical_mismatch",
       "robots_noindex",
+      "json_ld_invalid",
+      "json_ld_unchecked",
     ].includes(code)
   )
     return d.technical

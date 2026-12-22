@@ -390,3 +390,140 @@ test("Expanded product inspection reports page coverage and exports sample findi
   expect(csv).toContain('"Duplicate SEO title in sample"')
   expect(csv).not.toContain('"First-page sample only"')
 })
+
+test("Daily action plan selects three distinct pages and tracks review, not fixes", async ({
+  page,
+}) => {
+  await mockAudit(page, [audit, old])
+  await page.route(`**/audit-reservations/${auditId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: auditId,
+        status: "completed",
+        pages: [
+          htmlPage("critical", "/urgent"),
+          htmlPage("warning-a", "/title"),
+          htmlPage("warning-b", "/description"),
+          htmlPage("info", "/lowest"),
+        ],
+        findings: [
+          finding("lowest", "/lowest", "title_short", "info"),
+          finding("first", "/urgent", "http_error", "critical"),
+          finding("duplicate", "/urgent", "http_error", "critical"),
+          finding("other", "/urgent", "title_missing", "warning"),
+          finding("second", "/title", "json_ld_invalid", "warning"),
+          finding(
+            "third",
+            "/description",
+            "meta_description_missing",
+            "warning",
+          ),
+        ],
+      },
+    }),
+  )
+  await page.route(`**/audit-reservations/${oldId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: oldId,
+        status: "completed",
+        pages: [htmlPage("older", "/urgent")],
+        findings: [finding("old-urgent", "/urgent", "http_error", "critical")],
+      },
+    }),
+  )
+  await page.goto("/audits")
+  const plan = page.getByRole("region", { name: "Daily action plan" })
+  await expect(plan.getByText("Tasks reviewed: 0 / 3")).toBeVisible()
+  await plan.getByRole("button", { name: "Start action plan" }).click()
+  const tasks = plan.getByRole("checkbox")
+  await expect(tasks).toHaveCount(3)
+  await expect(tasks.first()).toHaveAccessibleName(/urgent/)
+  await expect(plan.getByText("HTTP error", { exact: true })).toHaveCount(1)
+  await expect(plan.getByText("Invalid JSON-LD syntax")).toBeVisible()
+  await expect(plan.getByText(`${base}/lowest`, { exact: true })).toHaveCount(0)
+  await tasks.first().check()
+  await expect(plan.getByText("Tasks reviewed: 1 / 3")).toBeVisible()
+  await expect(plan.getByText(/not proof of a fix/)).toBeVisible()
+  await tasks.nth(1).check()
+  await tasks.nth(2).check()
+  await expect(plan.getByText(/You reviewed this plan/)).toBeVisible()
+  await tasks.first().uncheck()
+  await expect(plan.getByText("Tasks reviewed: 2 / 3")).toBeVisible()
+
+  // Selecting a different report resets temporary review marks, even when
+  // the same page URL has a finding in both reports.
+  await page.getByRole("button", { name: /Completed/ }).last().click()
+  await expect(plan.getByText("Tasks reviewed: 0 / 1")).toBeVisible()
+})
+
+test("Partial technical audit does not offer a daily plan", async ({ page }) => {
+  await mockAudit(page, [{ ...audit, status: "failed" }])
+  await page.route(`**/audit-reservations/${auditId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: auditId,
+        status: "failed",
+        pages: [htmlPage("partial", "/")],
+        findings: [finding("partial", "/", "title_missing")],
+      },
+    }),
+  )
+  await page.goto("/audits")
+  await expect(page.getByText("Missing page title", { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("region", { name: "Daily action plan" }),
+  ).toHaveCount(0)
+})
+
+test("Product action plan uses recorded findings and labels incomplete records", async ({
+  page,
+}) => {
+  await mockAudit(page, [])
+  await page.route(
+    `**/salla/demo/accounts/${accountId}/stores/${storeId}/products`,
+    (route) =>
+      route.fulfill({
+        json: {
+          last_attempt_at: date,
+          last_success_at: date,
+          evidence: {
+            scope: "bounded_pages",
+            inspected_products: 4,
+            reported_total_products: 4,
+            incomplete_product_ids: ["9"],
+            product_names: [
+              { product_id: "1", name: "Oud" },
+              { product_id: "2", name: "Bakhoor" },
+              { product_id: "9", name: "Incomplete" },
+            ],
+            findings: [
+              {
+                product_id: "2",
+                code: "missing_image_alt",
+                affected_count: 1,
+              },
+              {
+                product_id: "1",
+                code: "missing_seo_title",
+                affected_count: 1,
+              },
+            ],
+          },
+        },
+      }),
+  )
+  await page.goto("/audits")
+  const panel = page.getByRole("region", { name: "Salla product audit" })
+  const plan = panel.getByRole("region", { name: "Daily action plan" })
+  await expect(plan.getByText("From the saved product sample")).toBeVisible()
+  await plan.getByRole("button", { name: "Start action plan" }).click()
+  await expect(plan.getByRole("checkbox")).toHaveCount(3)
+  await expect(plan.getByRole("checkbox").first()).toHaveAccessibleName(/Oud/)
+  await expect(plan.getByText("Incomplete data", { exact: true })).toBeVisible()
+  await expect(
+    plan.getByText("Review the product data in Salla before making changes."),
+  ).toBeVisible()
+  await plan.getByRole("checkbox").first().check()
+  await expect(plan.getByText("Tasks reviewed: 1 / 3")).toBeVisible()
+})

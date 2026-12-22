@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Download, PackageSearch } from "lucide-react"
+import { ActionChecklist } from "@/components/Audits/ActionChecklist"
 import { useLanguage } from "@/components/LanguageProvider"
+import { type PlanCandidate, selectPlanTasks } from "@/lib/action-plan"
 import { ApiRequestError, apiRequest, type StoreSummary } from "@/lib/api"
 import { sallaSeoGuide } from "@/lib/audit-report"
 import { downloadCsv } from "@/lib/csv-export"
@@ -214,6 +216,37 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
     (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
   )
   const incomplete = new Set(evidence?.incomplete_product_ids ?? [])
+  const subject = (id: string) =>
+    names.has(id) ? `${names.get(id)} · ${c.product} ${id}` : `${c.product} ${id}`
+  const candidates: PlanCandidate[] = (evidence?.findings ?? []).map(
+    (finding) => ({
+      target: finding.product_id,
+      subject: subject(finding.product_id),
+      code: finding.code,
+      priority:
+        finding.code === "missing_description" ||
+        finding.code === "missing_seo_title" ||
+        finding.code === "duplicate_seo_title_in_sample" ||
+        finding.code === "duplicate_seo_title_on_page"
+          ? 0
+          : finding.code === "missing_seo_description"
+            ? 1
+            : 2,
+      title: c.issueNames[finding.code] ?? c.incompleteRecord,
+      action: c.codes[finding.code] ?? c.incompleteAction,
+    }),
+  )
+  for (const id of incomplete) {
+    candidates.push({
+      target: id,
+      subject: subject(id),
+      code: "incomplete_record",
+      priority: 3,
+      title: c.incompleteRecord,
+      action: c.incompleteAction,
+    })
+  }
+  const tasks = selectPlanTasks(candidates)
   const number = new Intl.NumberFormat(language)
 
   function exportProductPlan() {
@@ -313,6 +346,15 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
             ? c.quota
             : c.failed}
         </p>
+      )}
+      {data.last_success_at && tasks.length > 0 && (
+        <div className="mt-4" hidden={report.isFetching}>
+          <ActionChecklist
+            tasks={tasks}
+            scope="product"
+            key={data.last_success_at}
+          />
+        </div>
       )}
       {report.isFetching ? (
         <p role="status" className="mt-4 text-sm text-muted-foreground">
