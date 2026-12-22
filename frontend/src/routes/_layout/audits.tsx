@@ -16,6 +16,7 @@ import { CompetitorBenchmarkPanel } from "@/components/Audits/CompetitorBenchmar
 import { ProductAuditPanel } from "@/components/Audits/ProductAuditPanel"
 import { SearchOpportunityPanel } from "@/components/Audits/SearchOpportunityPanel"
 import { useLanguage } from "@/components/LanguageProvider"
+import { PlanUsage } from "@/components/Plans/PlanUsage"
 import {
   ApiRequestError,
   apiRequest,
@@ -114,6 +115,7 @@ function AuditsPage() {
               ))}
             </select>
           </div>
+          <PlanUsage accountId={selectedStore.account_id} />
           <AuditWorkspace store={selectedStore} key={selectedStore.id} />
           <ProductAuditPanel
             store={selectedStore}
@@ -206,6 +208,7 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
     onSuccess: async (audit) => {
       setHistoryPage(0)
       setSelectedId(audit.id)
+      void queryClient.invalidateQueries({ queryKey: ["plan-usage", store.account_id] })
       await queryClient.invalidateQueries({ queryKey: historyKey })
     },
     onError: () => {
@@ -219,6 +222,7 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
     retry: false,
     onSettled: async () => {
       setConfirmCancel(null)
+      void queryClient.invalidateQueries({ queryKey: ["plan-usage", store.account_id] })
       await queryClient.invalidateQueries({ queryKey: historyKey })
       await queryClient.invalidateQueries({
         queryKey: ["audit-results", store.account_id],

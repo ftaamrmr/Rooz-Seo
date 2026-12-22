@@ -83,8 +83,9 @@
 
 ## Phase 5 — Commercial operations
 
-- Add subscriptions, billing provider, metering, cancellation, and plan
-  entitlements after product limits and local compliance requirements are
-  confirmed.
+- Manual pilot plan creation, account assignment and tenant-scoped usage
+  visibility are implemented; see [PLAN-ENTITLEMENTS.md](PLAN-ENTITLEMENTS.md).
+  Marketplace billing, expiration, subscription reconciliation, refunds and
+  cancellation remain commercial release gates.
 - Add member invites, notification delivery, retention/export/deletion
   workflows, and operational dashboards.

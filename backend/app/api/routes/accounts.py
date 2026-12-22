@@ -11,6 +11,7 @@ from app.models import (
     Account,
     AccountMembership,
     AccountOnboard,
+    AccountPlanUsagePublic,
     AccountsPublic,
     AccountSummary,
     AuditCapabilitiesPublic,
@@ -32,7 +33,7 @@ from app.models import (
     User,
     get_datetime_utc,
 )
-from app.services.audit_admission import audit_page_cap, reserve_audit
+from app.services.audit_admission import audit_month_bounds, audit_page_cap, reserve_audit
 
 router = APIRouter(tags=["accounts"])
 
@@ -100,6 +101,51 @@ def list_accounts(session: SessionDep, current_user: CurrentUser) -> AccountsPub
                 )
             )
     return AccountsPublic(data=summaries, count=len(summaries))
+
+
+@router.get(
+    "/accounts/{account_id}/plan-usage",
+    response_model=AccountPlanUsagePublic,
+    include_in_schema=False,
+)
+def read_plan_usage(
+    account_id: uuid.UUID, session: SessionDep, current_user: CurrentUser
+) -> AccountPlanUsagePublic:
+    require_membership(session, current_user, account_id)
+    account = session.get(Account, account_id)
+    plan = session.get(SubscriptionPlan, account.plan_id) if account else None
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+    start, end = audit_month_bounds(get_datetime_utc())
+    stores = session.exec(
+        select(func.count()).select_from(Store).where(Store.account_id == account_id)
+    ).one()
+    audits = session.exec(
+        select(func.count()).select_from(AuditReservation).where(
+            AuditReservation.account_id == account_id,
+            AuditReservation.created_at >= start,
+            AuditReservation.created_at < end,
+        )
+    ).one()
+    active = session.exec(
+        select(func.count()).select_from(AuditReservation).where(
+            AuditReservation.account_id == account_id,
+            col(AuditReservation.status).in_(("reserved", "running")),
+        )
+    ).one()
+    return AccountPlanUsagePublic(
+        plan_id=plan.id,
+        plan_name=plan.name,
+        stores_used=stores,
+        stores_limit=plan.max_stores,
+        audits_used=audits,
+        audits_limit=plan.monthly_audits,
+        audits_remaining=max(0, plan.monthly_audits - audits),
+        active_audits=active,
+        concurrent_limit=min(plan.max_concurrent_audits, settings.AUDIT_MAX_CONCURRENT_PER_ACCOUNT),
+        max_audit_pages=audit_page_cap(plan),
+        period_end=end,
+    )
 
 
 @router.post(

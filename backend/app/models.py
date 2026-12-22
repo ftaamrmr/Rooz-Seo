@@ -155,6 +155,44 @@ class SubscriptionPlan(SQLModel, table=True):
     created_at: datetime = Field(default_factory=get_datetime_utc)
 
 
+class SubscriptionPlanCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    id: str = PydanticField(pattern=r"^[a-z][a-z0-9-]{0,31}$")
+    name: str = PydanticField(min_length=1, max_length=100)
+    max_stores: int = PydanticField(strict=True, ge=1, le=100)
+    monthly_audits: int = PydanticField(strict=True, ge=0, le=10000)
+    max_audit_pages: int = PydanticField(strict=True, ge=1, le=10000)
+    max_concurrent_audits: int = PydanticField(strict=True, ge=1, le=100)
+
+
+class AccountPlanAssignment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plan_id: str = PydanticField(min_length=1, max_length=32)
+    expected_plan_id: str = PydanticField(min_length=1, max_length=32)
+
+
+class AccountPlanPublic(SQLModel):
+    id: uuid.UUID
+    name: str
+    plan_id: str
+
+
+class AccountPlanUsagePublic(SQLModel):
+    plan_id: str
+    plan_name: str
+    stores_used: int
+    stores_limit: int
+    audits_used: int
+    audits_limit: int
+    audits_remaining: int
+    active_audits: int
+    concurrent_limit: int
+    max_audit_pages: int
+    period_end: datetime
+
+
 class SubscriptionPlanUpdate(SQLModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     max_stores: int | None = Field(default=None, ge=1)

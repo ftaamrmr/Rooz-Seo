@@ -19,6 +19,15 @@ def audit_page_cap(plan: SubscriptionPlan) -> int:
     return min(plan.max_audit_pages, settings.AUDIT_MAX_PAGES_PER_RUN)
 
 
+def audit_month_bounds(now: datetime) -> tuple[datetime, datetime]:
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if month_start.month == 12:
+        month_end = month_start.replace(year=month_start.year + 1, month=1)
+    else:
+        month_end = month_start.replace(month=month_start.month + 1)
+    return month_start, month_end
+
+
 def reserve_audit(
     session: Session,
     *,
@@ -107,11 +116,7 @@ def reserve_audit(
             detail=f"Page limit must be between 1 and {allowed_page_limit}",
         )
 
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    if month_start.month == 12:
-        month_end = month_start.replace(year=month_start.year + 1, month=1)
-    else:
-        month_end = month_start.replace(month=month_start.month + 1)
+    month_start, month_end = audit_month_bounds(now)
 
     monthly_count = session.exec(
         select(func.count())
