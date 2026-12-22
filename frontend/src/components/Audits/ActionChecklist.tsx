@@ -29,7 +29,8 @@ const copy = {
     progress: "Tasks reviewed",
     note: "Review marks are temporary in this view, not proof of a fix. Run a new inspection after editing to verify.",
     more: "See remaining findings in the full report.",
-    complete: "You reviewed this plan. Run a new inspection to verify your edits.",
+    complete:
+      "You reviewed this plan. Run a new inspection to verify your edits.",
     technicalScope: "From the selected technical audit",
     productScope: "From the saved product sample",
   },
@@ -97,15 +98,14 @@ export function ActionChecklist({
       </div>
       {open && (
         <div className="mt-4 space-y-3">
-          <p className="text-xs leading-relaxed text-muted-foreground">{c.note}</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {c.note}
+          </p>
           <ol className="space-y-3">
             {tasks.map((task) => {
               const checked = reviewed.includes(task.target)
               return (
-                <li
-                  className="rounded-xl border bg-card p-4"
-                  key={task.target}
-                >
+                <li className="rounded-xl border bg-card p-4" key={task.target}>
                   <label className="flex cursor-pointer items-start gap-3">
                     <input
                       type="checkbox"
@@ -128,7 +128,9 @@ export function ActionChecklist({
                     {task.actions.map((item) => (
                       <li key={item.code} className="text-sm">
                         <p className="font-medium">{item.title}</p>
-                        <p className="mt-1 text-muted-foreground">{item.action}</p>
+                        <p className="mt-1 text-muted-foreground">
+                          {item.action}
+                        </p>
                         {item.destination && (
                           <p className="mt-1 text-xs text-muted-foreground">
                             {item.destination}

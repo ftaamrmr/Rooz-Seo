@@ -453,11 +453,16 @@ test("Daily action plan selects three distinct pages and tracks review, not fixe
 
   // Selecting a different report resets temporary review marks, even when
   // the same page URL has a finding in both reports.
-  await page.getByRole("button", { name: /Completed/ }).last().click()
+  await page
+    .getByRole("button", { name: /Completed/ })
+    .last()
+    .click()
   await expect(plan.getByText("Tasks reviewed: 0 / 1")).toBeVisible()
 })
 
-test("Partial technical audit does not offer a daily plan", async ({ page }) => {
+test("Partial technical audit does not offer a daily plan", async ({
+  page,
+}) => {
   await mockAudit(page, [{ ...audit, status: "failed" }])
   await page.route(`**/audit-reservations/${auditId}/results`, (route) =>
     route.fulfill({
@@ -470,7 +475,9 @@ test("Partial technical audit does not offer a daily plan", async ({ page }) => 
     }),
   )
   await page.goto("/audits")
-  await expect(page.getByText("Missing page title", { exact: true })).toBeVisible()
+  await expect(
+    page.getByText("Missing page title", { exact: true }),
+  ).toBeVisible()
   await expect(
     page.getByRole("region", { name: "Daily action plan" }),
   ).toHaveCount(0)

@@ -412,18 +412,52 @@ def test_crawl_records_fetch_error_without_following_external_links(
 @pytest.mark.parametrize(
     ("markup", "invalid", "unchecked"),
     [
-        (b'<script type="application/ld+json">{"@context":"https://example.org"}</script>', 0, 0),
+        (
+            b'<script type="application/ld+json">{"@context":"https://example.org"}</script>',
+            0,
+            0,
+        ),
         (b'<script type="application/ld+json">{"name": "broken",}</script>', 1, 0),
         (b'<script type="application/ld+json">{"number": NaN}</script>', 1, 0),
         (b'<script type="application/ld+json"></script>', 1, 0),
         (b'<script type="application/json">not json</script>', 0, 0),
-        (b'<script type="application/ld+json" src="https://external.example/">bad</script>', 0, 1),
+        (
+            b'<script type="application/ld+json" src="https://external.example/">bad</script>',
+            0,
+            1,
+        ),
         (b'<script type="application/ld+json">{"unfinished":', 0, 1),
-        (b'<script type="application/ld+json">{"large":"' + b"x" * (64 * 1024) + b'"}</script>', 0, 1),
+        (
+            b'<script type="application/ld+json">{"large":"'
+            + b"x" * (64 * 1024)
+            + b'"}</script>',
+            0,
+            1,
+        ),
         (b'<script type="application/ld+json">{}</script>' * 9, 0, 1),
-        (b'<script type="application/ld+json">' + b"[" * 2000 + b"0" + b"]" * 2000 + b"</script>", 0, 1),
-        (b'<script type="application/ld+json">{"number":' + b"9" * 5000 + b"}</script>", 0, 0),
-        (b'<script type="application/ld+json">{"text":"' + b"[" * 100 + b'"}</script>', 0, 0),
+        (
+            b'<script type="application/ld+json">'
+            + b"[" * 2000
+            + b"0"
+            + b"]" * 2000
+            + b"</script>",
+            0,
+            1,
+        ),
+        (
+            b'<script type="application/ld+json">{"number":'
+            + b"9" * 5000
+            + b"}</script>",
+            0,
+            0,
+        ),
+        (
+            b'<script type="application/ld+json">{"text":"'
+            + b"[" * 100
+            + b'"}</script>',
+            0,
+            0,
+        ),
     ],
 )
 def test_json_ld_syntax_checks_are_bounded_and_redacted(

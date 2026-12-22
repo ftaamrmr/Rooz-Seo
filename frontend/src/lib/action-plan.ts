@@ -22,7 +22,8 @@ const MAX_ACTIONS = 3
 export function selectPlanTasks(candidates: PlanCandidate[]): PlanTask[] {
   const targets = new Map<string, Map<string, PlanCandidate>>()
   for (const candidate of candidates) {
-    const existing = targets.get(candidate.target) ?? new Map<string, PlanCandidate>()
+    const existing =
+      targets.get(candidate.target) ?? new Map<string, PlanCandidate>()
     const previous = existing.get(candidate.code)
     if (!previous || candidate.priority < previous.priority) {
       existing.set(candidate.code, candidate)

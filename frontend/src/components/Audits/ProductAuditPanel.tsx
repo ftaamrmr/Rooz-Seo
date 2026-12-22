@@ -217,7 +217,9 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
   )
   const incomplete = new Set(evidence?.incomplete_product_ids ?? [])
   const subject = (id: string) =>
-    names.has(id) ? `${names.get(id)} · ${c.product} ${id}` : `${c.product} ${id}`
+    names.has(id)
+      ? `${names.get(id)} · ${c.product} ${id}`
+      : `${c.product} ${id}`
   const candidates: PlanCandidate[] = (evidence?.findings ?? []).map(
     (finding) => ({
       target: finding.product_id,
