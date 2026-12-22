@@ -60,6 +60,25 @@ closed: verified reauthorization, freshness/reconciliation, expiration
 cleanup, database-backed key rotation, linking and live ingress are still
 required. Pending is not connected and grants no merchant or plan access.
 
+The identity adapter `salla_identity.py` implements the two documented
+identity requests (embedded-token introspection with the registered app ID,
+and merchant user-info with the installation access token). It checks the
+same merchant ID from both responses, active merchant status, unexpired
+session/access tokens, and exact normalized store domain. Unneeded personal
+fields are discarded. The result is only a candidate for subsequent local
+owner authorization; it does not establish membership, grant a plan, approve
+crawling, or prove that the authorizing Salla team member is the owner.
+
+The provided transport has two fixed HTTPS hosts/paths, no redirects or
+ambient proxies, validates every DNS answer, pins the numeric destination
+while retaining the TLS hostname, rejects compressed/oversized responses,
+and uses socket timeouts and an outer read-loop deadline. Actual outbound
+identity requests are not invoked by any route or job. Deployment egress
+isolation, a hard worker deadline including DNS/headers, refresh,
+reconciliation, and an atomic local link with current session expiry
+and tenant ownership checks remain required. All identity tests substitute
+the transport, DNS and sockets rather than calling Salla.
+
 Never use this staging module for a public webhook before the remaining
 ingress, identity, replay reconciliation, egress and retention controls
 are verified. No live Salla request is made by these services.
@@ -77,10 +96,11 @@ are verified. No live Salla request is made by these services.
    event following revocation. Never serialize credential-bearing objects with a generic serializer.
    Keep sensitive headers and contents out
    of proxy, application, tracing and error logs.
-3. Confirm merchant identity and current installation with the provider
-   through fixed HTTPS destinations using connection-time IP validation
-   and an egress allowlist, TLS verification and no redirects or ambient
-   proxies. Do not use a provider-returned URL for credential-bearing
+3. **Identity adapter implemented, not wired:** confirm merchant identity
+   with fixed HTTPS destinations, connection-time IP validation and TLS
+   verification without redirects or ambient proxies. Configure deployment
+   egress isolation and hard request/worker deadlines; verify against a
+   demo installation. Do not use a provider-returned URL for credential-bearing
    requests. Token refresh must serialize per installation, handle rotation
    atomically and fail closed on revocation.
 4. Link the verified merchant to at most one Rooz account/store. Require

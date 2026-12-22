@@ -32,8 +32,9 @@
 
 - Follow Salla Easy Mode for public marketplace apps. Offline signature and
   lifecycle parsing, encrypted pending storage and revocation tombstones are
-  implemented; verified ingress and identity/linking, network transport,
-  product sync, key management, and live demo-store
+  implemented. Fixed-host Salla identity verification is implemented with
+  mocked transport tests. Verified ingress, session/local-owner linking,
+  egress isolation, product sync, key management, and live demo-store
   tests are release gates in [SALLA-INTEGRATION.md](SALLA-INTEGRATION.md).
 - Add optional Google Search Console, GA4, and PageSpeed integrations with
   explicit user consent, token encryption, and revocation.
