@@ -360,18 +360,24 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
           />
         </div>
       )}
-      {data.ai_draft_enabled && data.last_success_at && evidence && evidence.product_names.length > 0 && (
-        <div className="mt-4" hidden={report.isFetching || sync.isPending}>
-          <ProductSeoDraft
-            key={`${path}:${data.last_success_at}`}
-            path={path}
-            products={evidence.product_names}
-            onAccessChanged={() => {
-              void queryClient.invalidateQueries({ queryKey: key, exact: true })
-            }}
-          />
-        </div>
-      )}
+      {data.ai_draft_enabled &&
+        data.last_success_at &&
+        evidence &&
+        evidence.product_names.length > 0 && (
+          <div className="mt-4" hidden={report.isFetching || sync.isPending}>
+            <ProductSeoDraft
+              key={`${path}:${data.last_success_at}`}
+              path={path}
+              products={evidence.product_names}
+              onAccessChanged={() => {
+                void queryClient.invalidateQueries({
+                  queryKey: key,
+                  exact: true,
+                })
+              }}
+            />
+          </div>
+        )}
       {report.isFetching ? (
         <p role="status" className="mt-4 text-sm text-muted-foreground">
           {t("loading")}

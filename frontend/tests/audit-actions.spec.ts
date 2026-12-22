@@ -585,7 +585,9 @@ test("AI copy is opt-in, product-scoped and editable without publishing", async 
   expect(count).toBe(0)
   await panel.getByRole("checkbox").check()
   await generate.click()
-  await expect(panel.getByLabel("SEO title", { exact: true })).toHaveValue("Oud")
+  await expect(panel.getByLabel("SEO title", { exact: true })).toHaveValue(
+    "Oud",
+  )
   await panel.getByLabel("SEO title", { exact: true }).fill("Reviewed oud")
   await expect(panel.getByLabel("SEO title", { exact: true })).toHaveValue(
     "Reviewed oud",

@@ -7,19 +7,22 @@ import { ApiRequestError, apiRequest } from "@/lib/api"
 const copy = {
   ar: {
     title: "مساعد وصف المنتج",
-    intro: "أنشئ مسودة عربية أو إنجليزية من معلوماتك المؤكدة، ثم راجعها وانسخها إلى سلة.",
+    intro:
+      "أنشئ مسودة عربية أو إنجليزية من معلوماتك المؤكدة، ثم راجعها وانسخها إلى سلة.",
     product: "اختر المنتج",
     choose: "اختر من المنتجات المفحوصة",
     facts: "معلومات مؤكدة عن المنتج",
     placeholder: "مثال: المكونات، حجم العبوة، الاستخدام. اكتب الحقائق فقط.",
-    consent: "أوافق على إرسال اسم المنتج والمعلومات أعلاه إلى Groq لإنشاء المسودة. لا تُدخل بيانات عملاء أو أسرارًا.",
+    consent:
+      "أوافق على إرسال اسم المنتج والمعلومات أعلاه إلى Groq لإنشاء المسودة. لا تُدخل بيانات عملاء أو أسرارًا.",
     language: "لغة المسودة",
     generate: "أنشئ المسودة",
     pending: "جارٍ إنشاء المسودة...",
     limit: "خمس محاولات يوميًا، بفاصل دقيقة على الأقل.",
     quota: "بلغت حد المحاولات أو يجب الانتظار دقيقة.",
     error: "تعذر إنشاء المسودة. حاول لاحقًا.",
-    review: "هذه مسودة آلية قد تحتوي أخطاء. تحقق من كل معلومة قبل نشرها. لن يعدّل Rooz SEO متجرك.",
+    review:
+      "هذه مسودة آلية قد تحتوي أخطاء. تحقق من كل معلومة قبل نشرها. لن يعدّل Rooz SEO متجرك.",
     seoTitle: "عنوان SEO",
     meta: "الوصف التعريفي",
     description: "وصف المنتج",
@@ -29,19 +32,22 @@ const copy = {
   },
   en: {
     title: "Product copy assistant",
-    intro: "Draft Arabic or English copy from confirmed facts, then review and copy it to Salla.",
+    intro:
+      "Draft Arabic or English copy from confirmed facts, then review and copy it to Salla.",
     product: "Choose product",
     choose: "Choose an inspected product",
     facts: "Confirmed product facts",
     placeholder: "Example: ingredients, package size, usage. Enter facts only.",
-    consent: "I agree to send the product name and these facts to Groq for drafting. Do not enter customer data or secrets.",
+    consent:
+      "I agree to send the product name and these facts to Groq for drafting. Do not enter customer data or secrets.",
     language: "Draft language",
     generate: "Generate draft",
     pending: "Drafting...",
     limit: "Five attempts per day, at least one minute apart.",
     quota: "Attempt limit reached or one-minute cooldown applies.",
     error: "Could not create a draft. Try again later.",
-    review: "AI drafts can contain errors. Verify every fact before publication. Rooz SEO will not change your store.",
+    review:
+      "AI drafts can contain errors. Verify every fact before publication. Rooz SEO will not change your store.",
     seoTitle: "SEO title",
     meta: "Meta description",
     description: "Product description",
@@ -93,7 +99,10 @@ export function ProductSeoDraft({
     onSuccess: setDraft,
     onError: (error) => {
       setDraft(null)
-      if (error instanceof ApiRequestError && [404, 409].includes(error.status)) {
+      if (
+        error instanceof ApiRequestError &&
+        [404, 409].includes(error.status)
+      ) {
         onAccessChanged()
       }
     },
@@ -115,7 +124,10 @@ export function ProductSeoDraft({
   }
 
   return (
-    <section aria-label={c.title} className="space-y-3 rounded-xl border bg-card p-4">
+    <section
+      aria-label={c.title}
+      className="space-y-3 rounded-xl border bg-card p-4"
+    >
       <h3 className="flex items-center gap-2 font-semibold text-primary">
         <Sparkles className="size-5" aria-hidden="true" />
         {c.title}
@@ -125,7 +137,8 @@ export function ProductSeoDraft({
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!productId || !facts.trim() || !consent || mutation.isPending) return
+          if (!productId || !facts.trim() || !consent || mutation.isPending)
+            return
           setDraft(null)
           setNotice("")
           mutation.mutate()
@@ -166,7 +179,9 @@ export function ProductSeoDraft({
               placeholder={c.placeholder}
               required
             />
-            <span className="text-xs text-muted-foreground">{facts.length}/600</span>
+            <span className="text-xs text-muted-foreground">
+              {facts.length}/600
+            </span>
           </label>
           <label className="grid gap-1 text-sm font-medium">
             {c.language}
@@ -195,7 +210,9 @@ export function ProductSeoDraft({
           <button
             type="submit"
             className="min-h-11 rounded-xl bg-primary px-4 font-medium text-primary-foreground disabled:opacity-50"
-            disabled={!productId || !facts.trim() || !consent || mutation.isPending}
+            disabled={
+              !productId || !facts.trim() || !consent || mutation.isPending
+            }
           >
             {mutation.isPending ? c.pending : c.generate}
           </button>
@@ -204,7 +221,8 @@ export function ProductSeoDraft({
       </form>
       {mutation.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {mutation.error instanceof ApiRequestError && mutation.error.status === 429
+          {mutation.error instanceof ApiRequestError &&
+          mutation.error.status === 429
             ? c.quota
             : c.error}
         </p>
@@ -212,11 +230,13 @@ export function ProductSeoDraft({
       {draft && (
         <div className="space-y-3 rounded-xl border bg-accent/40 p-3">
           <p className="text-sm font-medium">{c.review}</p>
-          {([
-            ["title", c.seoTitle],
-            ["meta_description", c.meta],
-            ["description", c.description],
-          ] as const).map(([key, label]) => (
+          {(
+            [
+              ["title", c.seoTitle],
+              ["meta_description", c.meta],
+              ["description", c.description],
+            ] as const
+          ).map(([key, label]) => (
             <div key={key} className="space-y-1">
               <label className="grid gap-1 text-sm font-medium">
                 {label}
@@ -241,7 +261,11 @@ export function ProductSeoDraft({
               </button>
             </div>
           ))}
-          {notice && <p role="status" className="text-sm">{notice}</p>}
+          {notice && (
+            <p role="status" className="text-sm">
+              {notice}
+            </p>
+          )}
         </div>
       )}
     </section>

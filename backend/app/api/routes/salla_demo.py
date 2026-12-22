@@ -403,7 +403,7 @@ async def demo_product_draft(
         except (SallaLinkError, SQLAlchemyError) as exc:
             session.rollback()
             raise _connection_error(exc) from None
-        except (SeoDraftError, ValidationError):
+        except SeoDraftError, ValidationError:
             session.rollback()
             raise HTTPException(503, "Draft unavailable") from None
 

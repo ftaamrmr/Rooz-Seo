@@ -29,7 +29,7 @@ def test_parse_input_and_provider_data_boundary() -> None:
         raw.replace(b'"555"', b'"not-an-id"'),
         raw.replace(b'"6 ml"', b'"<script>"'),
         raw.replace(b'"facts":', b'"facts":"x","facts":'),
-        raw.replace(b'"6 ml"', b'"' + b'a' * 601 + b'"'),
+        raw.replace(b'"6 ml"', b'"' + b"a" * 601 + b'"'),
     ):
         with pytest.raises(SeoDraftError):
             parse_input(invalid)
@@ -49,7 +49,9 @@ def completion(content: str, finish_reason: str = "stop") -> bytes:
 
 
 def test_provider_output_is_bounded_and_plain_text() -> None:
-    valid = json.dumps({"title": "Oud", "meta_description": "6 ml", "description": "Oud"})
+    valid = json.dumps(
+        {"title": "Oud", "meta_description": "6 ml", "description": "Oud"}
+    )
     assert parse_response(completion(valid)).title == "Oud"
     for invalid in (
         completion(valid, "length"),
@@ -69,7 +71,9 @@ def test_subprocess_timeout_redacts_provider_details(
     def timeout(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
         assert "synthetic-key" not in str(args)
         assert "synthetic-key" not in str(kwargs["env"])
-        raise subprocess.TimeoutExpired("worker", 12, output=b"private provider response")
+        raise subprocess.TimeoutExpired(
+            "worker", 12, output=b"private provider response"
+        )
 
     monkeypatch.setattr(subprocess, "run", timeout)
     with pytest.raises(SeoDraftError, match="Draft provider unavailable") as error:
