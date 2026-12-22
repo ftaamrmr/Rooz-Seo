@@ -244,6 +244,7 @@ export function ProductSeoDraft({
                   className={fieldClass}
                   rows={key === "description" ? 5 : 2}
                   dir="auto"
+                  aria-label={label}
                   value={draft[key]}
                   onChange={(event) => {
                     setNotice("")

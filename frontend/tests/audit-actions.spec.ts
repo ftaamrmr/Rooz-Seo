@@ -585,12 +585,11 @@ test("AI copy is opt-in, product-scoped and editable without publishing", async 
   expect(count).toBe(0)
   await panel.getByRole("checkbox").check()
   await generate.click()
-  await expect(panel.getByLabel("SEO title", { exact: true })).toHaveValue(
-    "Oud",
-  )
-  await panel.getByLabel("SEO title", { exact: true }).fill("Reviewed oud")
-  await expect(panel.getByLabel("SEO title", { exact: true })).toHaveValue(
-    "Reviewed oud",
-  )
+  await expect.poll(() => count).toBe(1)
+  await expect(panel.getByText(/AI drafts can contain errors/)).toBeVisible()
+  const title = panel.getByRole("textbox", { name: "SEO title", exact: true })
+  await expect(title).toHaveValue("Oud")
+  await title.fill("Reviewed oud")
+  await expect(title).toHaveValue("Reviewed oud")
   expect(count).toBe(1)
 })
