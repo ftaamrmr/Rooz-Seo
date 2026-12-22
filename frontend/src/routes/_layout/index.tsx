@@ -105,71 +105,58 @@ function Dashboard() {
           </div>
         </section>
       ) : (
-        <>
-          <section className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border bg-card p-5">
-              <p className="text-sm text-muted-foreground">
-                {t("totalStores")}
-              </p>
-              <p className="mt-3 text-3xl font-semibold">
-                {storesQuery.isPending ? "—" : (storesQuery.data?.count ?? 0)}
-              </p>
+        <section className="rounded-2xl border bg-card">
+          <div className="flex items-center justify-between border-b px-5 py-4">
+            <h2 className="font-semibold">{t("latestActivity")}</h2>
+          </div>
+          {storesQuery.isPending ? (
+            <div className="space-y-3 p-5">
+              <div className="h-12 animate-pulse rounded-lg bg-muted" />
+              <div className="h-12 animate-pulse rounded-lg bg-muted" />
             </div>
-            <div className="rounded-2xl border bg-card p-5">
-              <p className="text-sm text-muted-foreground">{t("platform")}</p>
-              <p className="mt-3 text-3xl font-semibold">
-                {t("platformSalla")}
-              </p>
-            </div>
-          </section>
-          <section className="rounded-2xl border bg-card">
-            <div className="flex items-center justify-between border-b px-5 py-4">
-              <h2 className="font-semibold">{t("latestActivity")}</h2>
-            </div>
-            {storesQuery.isPending ? (
-              <div className="space-y-3 p-5">
-                <div className="h-12 animate-pulse rounded-lg bg-muted" />
-                <div className="h-12 animate-pulse rounded-lg bg-muted" />
-              </div>
-            ) : storesQuery.isError ? (
-              <p className="p-5 text-sm text-destructive">
-                {t("networkError")}
-              </p>
-            ) : storesQuery.data.count === 0 ? (
-              <p className="p-5 text-sm text-muted-foreground">
-                {t("noStoresYet")}
-              </p>
-            ) : (
-              <div className="divide-y">
-                {storesQuery.data.data.map((store) => (
-                  <div
-                    className="flex items-center justify-between gap-4 px-5 py-4"
-                    key={store.id}
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted">
-                        <StoreIcon className="size-5 text-primary" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{store.name}</p>
-                        <p className="truncate text-sm text-muted-foreground">
-                          {store.domain}
-                        </p>
-                      </div>
+          ) : storesQuery.isError ? (
+            <p className="p-5 text-sm text-destructive">{t("networkError")}</p>
+          ) : storesQuery.data.count === 0 ? (
+            <p className="p-5 text-sm text-muted-foreground">
+              {t("noStoresYet")}
+            </p>
+          ) : (
+            <div className="divide-y">
+              {storesQuery.data.data.map((store) => (
+                <div
+                  className="flex items-center justify-between gap-4 px-5 py-4"
+                  key={store.id}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted">
+                      <StoreIcon className="size-5 text-primary" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{store.name}</p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {store.domain}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t(
+                          store.crawl_approved_at
+                            ? "approvalGranted"
+                            : "approvalPending",
+                        )}
+                      </p>
                     </div>
-                    <Link
-                      to="/audits"
-                      search={{ store: store.id }}
-                      className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary"
-                    >
-                      {t("audits")}
-                    </Link>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </>
+                  <Link
+                    to="/audits"
+                    search={{ store: store.id }}
+                    className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary"
+                  >
+                    {t("openAudit")}
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
     </div>
   )

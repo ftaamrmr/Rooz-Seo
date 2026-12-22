@@ -44,6 +44,8 @@ test("Shows a disabled audit action and honest empty state", async ({
   )
   await page.goto("/audits")
   await expect(page.getByRole("heading", { name: "SEO Audits" })).toBeVisible()
+  await expect(page.getByText("Product SEO", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("GEO", { exact: true })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Start audit" })).toBeDisabled()
   await expect(
     page.getByText(
@@ -98,6 +100,7 @@ test("Displays persisted findings with actionable evidence", async ({
   await expect(
     page.getByRole("heading", { name: "What should I fix?" }),
   ).toBeVisible()
+  await expect(page.getByText("Start with this fix")).toBeVisible()
   await expect(page.getByText("Missing meta description")).toBeVisible()
   await expect(page.getByText("Test shop homepage")).toBeVisible()
   await page.getByText("Show evidence").click()
@@ -142,6 +145,10 @@ test("Explicitly submits an audit only when server capability allows it", async 
   )
   await page.goto("/audits")
   await expect(page.getByRole("button", { name: "Start audit" })).toBeEnabled()
+  await expect(page.getByLabel("Maximum requests")).not.toBeVisible()
+  await page.getByText("Advanced audit options").click()
+  await expect(page.getByLabel("Maximum requests")).toHaveValue("20")
+  await page.getByText("Advanced audit options").click()
   expect(started).toBe(false)
   await page.getByRole("button", { name: "Start audit" }).click()
   await expect(page.getByText("Awaiting execution")).toBeVisible()

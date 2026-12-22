@@ -74,13 +74,18 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
               </p>
             ) : (
               <div className="divide-y">
-                {groups.map((group) => {
+                {groups.map((group, index) => {
                   const advice = findingAdvice(group.code, language)
                   return (
                     <article
                       key={`${group.severity}:${group.code}`}
                       className="space-y-3 p-5"
                     >
+                      {index === 0 && (
+                        <p className="text-xs font-semibold text-primary">
+                          {c.firstFix}
+                        </p>
+                      )}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="font-semibold">{advice.title}</h4>
                         <div className="flex items-center gap-2">

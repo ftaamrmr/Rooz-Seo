@@ -28,7 +28,7 @@ Do not expose a webhook or advertise a connected Salla store yet.
 No orders, customers, payment information or write permissions are needed for
 the initial product SEO feature.
 
-## Implemented offline boundary
+## Implemented offline boundary and pending credential storage
 
 `backend/app/services/salla_events.py` checks signatures, bounded payload size,
 duplicate fields, strict merchant identifiers, token type, expiration and a
@@ -40,16 +40,42 @@ closed. This module makes no network calls and is not an HTTP endpoint.
 Signature verification authenticates message contents, not freshness or
 entitlement; it is insufficient by itself to install or connect a store.
 
+`salla_vault.py` uses the locked cryptography library's AES-256-GCM
+implementation, a fresh random nonce per encryption and associated data
+binding each envelope to its merchant and key version. A keyring permits
+reading old keys and re-encrypting under the active key. Keep the keyring in
+a deployment secret manager, never in the database or general login secret.
+The integration has no environment-wired credential entry point yet; keyring
+configuration must be deliberately wired when the authenticated ingress is
+implemented.
+
+`salla_installations.py` and migration `c5d7a9e1f203` prepare a provider-only
+pending table, with database constraints requiring encrypted credentials for
+pending state and no credentials for revoked state. Only a new merchant may
+enter pending state. A signed uninstallation atomically wipes ciphertext
+and leaves a revocation tombstone, including when delivered before
+authorization. Duplicate or different authorization events cannot overwrite
+pending credentials or revive a revoked merchant. This deliberately fails
+closed: verified reauthorization, freshness/reconciliation, expiration
+cleanup, database-backed key rotation, linking and live ingress are still
+required. Pending is not connected and grants no merchant or plan access.
+
+Never use this staging module for a public webhook before the remaining
+ingress, identity, replay reconciliation, egress and retention controls
+are verified. No live Salla request is made by these services.
+
 ## Implementation gates (in order)
 
-1. Create a server-side credentials vault backed by audited authenticated
-   encryption, with independent keys supplied only by the deployment
-   secret manager, key versioning and rotation. Add schema migrations and
-   unique provider/merchant identity. Never store raw bodies or raw tokens.
+1. **Foundation implemented:** server-side authenticated encryption,
+   key versioning, merchant-bound ciphertext, unique pending merchant records
+   and revocation tombstones. Wire keys only from the deployment secret
+   manager; finish a transactional rotation operation and verify the
+   migration in CI. Never store raw bodies or raw tokens.
 2. Implement bounded ingress, request-signature verification, event
    deduplication and durable replay/order handling. Acknowledge only after
    secure durable processing. Do not regain authorization from a stale
-   event following revocation. Never serialize credential-bearing objects with a generic serializer. Keep sensitive headers and contents out
+   event following revocation. Never serialize credential-bearing objects with a generic serializer.
+   Keep sensitive headers and contents out
    of proxy, application, tracing and error logs.
 3. Confirm merchant identity and current installation with the provider
    through fixed HTTPS destinations using connection-time IP validation

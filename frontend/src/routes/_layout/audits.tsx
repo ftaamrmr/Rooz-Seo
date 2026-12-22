@@ -248,8 +248,32 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
           </button>
         </div>
         <div className="mt-5 flex flex-wrap items-end gap-3">
-          {capability.data?.can_request && (
-            <div className="grow sm:grow-0">
+          <button
+            type="button"
+            disabled={
+              !capability.data?.can_request ||
+              capability.isError ||
+              create.isPending ||
+              Boolean(hasActiveRequest)
+            }
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => create.mutate()}
+          >
+            <ScanSearch className="size-4" />{" "}
+            {create.isPending ? c.starting : c.start}
+          </button>
+        </div>
+        {capability.data?.can_request && hasActiveRequest && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {c.activeRequest}
+          </p>
+        )}
+        {capability.data?.can_request && (
+          <details className="mt-3 rounded-xl border bg-background/50">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground">
+              {c.advanced}
+            </summary>
+            <div className="border-t p-4">
               <label
                 htmlFor="audit-limit"
                 className="mb-1 block text-sm font-medium"
@@ -270,28 +294,13 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
                   </option>
                 ))}
               </select>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {c.pageLimitHint}
+              </p>
             </div>
-          )}
-          <button
-            type="button"
-            disabled={
-              !capability.data?.can_request ||
-              capability.isError ||
-              create.isPending ||
-              Boolean(hasActiveRequest)
-            }
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={() => create.mutate()}
-          >
-            <ScanSearch className="size-4" />{" "}
-            {create.isPending ? c.starting : c.start}
-          </button>
-        </div>
-        {capability.data?.can_request && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {hasActiveRequest ? c.activeRequest : c.pageLimitHint}
-          </p>
+          </details>
         )}
+
         {capability.isPending && (
           <p role="status" className="mt-3 text-sm text-muted-foreground">
             {t("loading")}
@@ -313,7 +322,7 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
         )}
       </section>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(240px,0.85fr)_minmax(0,2fr)]">
-        <section className="overflow-hidden rounded-2xl border bg-card">
+        <section className="order-last overflow-hidden rounded-2xl border bg-card xl:order-first">
           <h2 className="border-b p-5 font-semibold">{c.history}</h2>
           {history.isPending ? (
             <p role="status" className="p-5 text-sm text-muted-foreground">
@@ -395,7 +404,7 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
             </div>
           )}
         </section>
-        <div className="min-w-0 space-y-4">
+        <div className="order-first min-w-0 space-y-4 xl:order-last">
           {selected && (
             <>
               {selected.status === "reserved" && capability.data?.is_owner && (

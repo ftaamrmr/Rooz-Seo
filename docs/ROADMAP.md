@@ -24,13 +24,16 @@
 - Add deterministic technical checks and job progress/result persistence.
 - Merchant audit workspace: tenant-scoped capability checks, audit history,
   persisted findings, partial and empty states, Arabic/English deterministic
-  recommendations. Verify full CI before release.
+  recommendations. The merchant navigation only exposes usable sections,
+  with an audit action, optional advanced request limits, and priority fixes
+  shown before technical evidence. Verify full CI before release.
 
 ## Phase 3 — Store and analytics integrations
 
 - Follow Salla Easy Mode for public marketplace apps. Offline signature and
-  lifecycle parsing foundations are implemented; encrypted storage, verified
-  identity/linking, network transport, product sync, and live demo-store
+  lifecycle parsing, encrypted pending storage and revocation tombstones are
+  implemented; verified ingress and identity/linking, network transport,
+  product sync, key management, and live demo-store
   tests are release gates in [SALLA-INTEGRATION.md](SALLA-INTEGRATION.md).
 - Add optional Google Search Console, GA4, and PageSpeed integrations with
   explicit user consent, token encryption, and revocation.

@@ -7,7 +7,15 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from pydantic import Field as PydanticField
-from sqlalchemy import CheckConstraint, Index, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Column,
+    DateTime,
+    Index,
+    Text,
+    UniqueConstraint,
+)
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -272,6 +280,36 @@ class Store(SQLModel, table=True):
         default=None, foreign_key="user.id", ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class SallaInstallation(SQLModel, table=True):
+    """Provider-side pending credentials; never exposed as a tenant public model."""
+
+    __tablename__ = "sallainstallation"
+    __table_args__ = (
+        CheckConstraint("merchant_id > 0", name="ck_salla_installation_merchant"),
+        CheckConstraint(
+            "(status = 'pending' AND key_id IS NOT NULL AND ciphertext IS NOT NULL "
+            "AND expires_at IS NOT NULL AND expires_at > 0) OR "
+            "(status = 'revoked' AND key_id IS NULL AND ciphertext IS NULL "
+            "AND expires_at IS NULL)",
+            name="ck_salla_installation_state",
+        ),
+    )
+
+    merchant_id: int = Field(sa_column=Column(BigInteger, primary_key=True))
+    status: str = Field(max_length=16)
+    key_id: str | None = Field(default=None, max_length=32)
+    ciphertext: str | None = Field(
+        default=None, repr=False, sa_column=Column(Text, nullable=True)
+    )
+    expires_at: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
 
 
 class AccountOnboard(SQLModel):

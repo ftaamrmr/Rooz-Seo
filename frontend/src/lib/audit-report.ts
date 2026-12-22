@@ -26,6 +26,7 @@ export const auditCopy = {
     refresh: "تحديث",
     history: "الفحوص السابقة",
     noAudits: "لم تُسجل فحوص لهذا المتجر بعد.",
+    advanced: "خيارات الفحص المتقدمة",
     pageLimit: "الحد الأقصى للطلبات",
     pageLimitHint: "يشمل الصفحات وطلبات إعادة التوجيه.",
     disabled: "الفحص الآلي لم يُفعّل بعد. يمكنك استعراض التقارير المحفوظة.",
@@ -49,6 +50,7 @@ export const auditCopy = {
     noPages: "لم تُسجل نتائج صفحات بعد.",
     noFindings: "لا توجد ملاحظات مسجلة للصفحات المفحوصة.",
     recommendations: "ماذا ينبغي أن أصلح؟",
+    firstFix: "ابدأ بهذا الإصلاح",
     recommendationHint:
       "خطوات مقترحة وفق النتائج المسجلة، وليست ضمانًا للترتيب في البحث.",
     pageList: "الصفحات المفحوصة",
@@ -84,6 +86,7 @@ export const auditCopy = {
     refresh: "Refresh",
     history: "Audit history",
     noAudits: "No audits recorded for this store yet.",
+    advanced: "Advanced audit options",
     pageLimit: "Maximum requests",
     pageLimitHint: "Includes pages and redirect requests.",
     disabled:
@@ -111,6 +114,7 @@ export const auditCopy = {
     noPages: "No page results have been recorded yet.",
     noFindings: "No findings were recorded for the inspected pages.",
     recommendations: "What should I fix?",
+    firstFix: "Start with this fix",
     recommendationHint:
       "Suggested steps based on recorded evidence, not a ranking guarantee.",
     pageList: "Inspected pages",

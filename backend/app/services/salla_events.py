@@ -108,10 +108,17 @@ def verify_lifecycle_event(
     if event != "app.store.authorize":
         raise SallaEventError("Unsupported lifecycle event")
 
-    data = _object(payload.get("data"))
-    expires_at = _positive_integer(data.get("expires"))
-    if expires_at <= now_epoch:
+    authorization = parse_authorization_data(merchant_id, payload.get("data"))
+    if authorization.expires_at <= now_epoch:
         raise SallaEventError("Expired authorization")
+    return authorization
+
+
+def parse_authorization_data(merchant_id: int, value: object) -> SallaAuthorization:
+    """Validate credential shape; caller must authenticate its origin separately."""
+    merchant_id = _positive_integer(merchant_id)
+    data = _object(value)
+    expires_at = _positive_integer(data.get("expires"))
     token_type = data.get("token_type")
     if not isinstance(token_type, str) or token_type.casefold() != "bearer":
         raise SallaEventError("Unsupported authorization type")
