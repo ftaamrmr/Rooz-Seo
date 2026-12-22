@@ -288,10 +288,11 @@ def demo_sync_products(
             return transport.page(authorization.access_token, number)
 
         expanded = settings.SALLA_DEMO_MULTI_PAGE_ENABLED
-        if expanded:
-            result = audit_product_catalog(fetch_page)
-        else:
-            result = audit_product_page(fetch_page(1), requested_page=1)
+        result = (
+            audit_product_catalog(fetch_page)
+            if expanded
+            else audit_product_page(fetch_page(1), requested_page=1)
+        )
         snapshot = finish_sync(session, attempt, result)
         return snapshot.model_copy(
             update={"page_limit": MAX_DEMO_PAGES if expanded else 1}

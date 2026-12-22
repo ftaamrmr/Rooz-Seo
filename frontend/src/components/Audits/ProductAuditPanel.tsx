@@ -75,7 +75,8 @@ const copy = {
     pages: "Pages read",
     reportedPages: "Reported total pages",
     boundedScope: "Multi-page sample",
-    allReportedScope: "All pages reported by Salla were read in this inspection",
+    allReportedScope:
+      "All pages reported by Salla were read in this inspection",
     description:
       "Check product descriptions, search titles and images. No products are modified.",
     start: "Inspect products",
