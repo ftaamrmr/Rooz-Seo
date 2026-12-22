@@ -28,8 +28,10 @@
 
 ## Phase 3 — Store and analytics integrations
 
-- Implement Salla OAuth and merchant API only after confirming current official
-  documentation and requested scopes.
+- Follow Salla Easy Mode for public marketplace apps. Offline signature and
+  lifecycle parsing foundations are implemented; encrypted storage, verified
+  identity/linking, network transport, product sync, and live demo-store
+  tests are release gates in [SALLA-INTEGRATION.md](SALLA-INTEGRATION.md).
 - Add optional Google Search Console, GA4, and PageSpeed integrations with
   explicit user consent, token encryption, and revocation.
 - Keep all providers replaceable through the integration interfaces.
