@@ -4,9 +4,9 @@ Only the opt-in, single-merchant demo ingress may invoke this service.
 """
 
 from sqlalchemy.dialects.postgresql import insert
-from sqlmodel import Session, col
+from sqlmodel import Session, col, delete
 
-from app.models import SallaInstallation, get_datetime_utc
+from app.models import SallaInstallation, SallaProductSnapshot, get_datetime_utc
 from app.services.salla_events import (
     SallaAuthorization,
     SallaEventError,
@@ -52,6 +52,7 @@ def stage_signed_event(
             ciphertext=encrypted.ciphertext,
             expires_at=event.expires_at,
             updated_at=now,
+            product_daily_attempts=0,
         )
         session.exec(statement.on_conflict_do_nothing(index_elements=["merchant_id"]))
     else:
@@ -62,6 +63,7 @@ def stage_signed_event(
             ciphertext=None,
             expires_at=None,
             updated_at=now,
+            product_daily_attempts=0,
         )
         session.exec(
             statement.on_conflict_do_update(
@@ -74,5 +76,11 @@ def stage_signed_event(
                     "updated_at": now,
                 },
                 where=col(SallaInstallation.status) != "revoked",
+            )
+        )
+
+        session.exec(
+            delete(SallaProductSnapshot).where(
+                col(SallaProductSnapshot.merchant_id) == event.merchant_id
             )
         )

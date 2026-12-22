@@ -11,6 +11,7 @@ import {
 import { useState } from "react"
 import type { AuditResultsPublic } from "@/client"
 import { AuditReport } from "@/components/Audits/AuditReport"
+import { ProductAuditPanel } from "@/components/Audits/ProductAuditPanel"
 import { useLanguage } from "@/components/LanguageProvider"
 import {
   ApiRequestError,
@@ -111,6 +112,10 @@ function AuditsPage() {
             </select>
           </div>
           <AuditWorkspace store={selectedStore} key={selectedStore.id} />
+          <ProductAuditPanel
+            store={selectedStore}
+            key={`products-${selectedStore.id}`}
+          />
         </>
       )}
     </div>

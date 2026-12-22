@@ -109,39 +109,51 @@ class PinnedIdentityTransport:
             body = json.dumps({"token": token}).encode("utf-8")
         else:
             raise SallaIdentityError("Unsupported provider request")
-        deadline = monotonic() + _TIMEOUT_SECONDS
-        connection = _PinnedProviderConnection(host, _resolve(host))
-        try:
+        return _pinned_json_request(host, path, method, headers, body, _MAX_RESPONSE)
+
+
+def _pinned_json_request(
+    host: str,
+    path: str,
+    method: str,
+    headers: dict[str, str],
+    body: bytes | None,
+    max_response: int,
+) -> bytes:
+    """Internal fixed-endpoint transport; callers choose constants only."""
+    deadline = monotonic() + _TIMEOUT_SECONDS
+    connection = _PinnedProviderConnection(host, _resolve(host))
+    try:
+        if monotonic() >= deadline:
+            raise SallaIdentityError("Provider request timed out")
+        connection.request(method, path, body=body, headers=headers)
+        response = connection.getresponse()
+        # Never follow even a same-host redirect carrying credentials.
+        if response.status != 200:
+            raise SallaIdentityError("Provider rejected identity request")
+        if response.getheader("Content-Encoding", "identity").lower() != "identity":
+            raise SallaIdentityError("Unsupported provider response encoding")
+        if response.getheader("Content-Type", "").split(";")[0].strip().lower() != (
+            "application/json"
+        ):
+            raise SallaIdentityError("Invalid provider response")
+        declared = response.getheader("Content-Length")
+        if declared is not None and not 0 <= int(declared) <= max_response:
+            raise SallaIdentityError("Provider response too large")
+        output = bytearray()
+        while True:
             if monotonic() >= deadline:
                 raise SallaIdentityError("Provider request timed out")
-            connection.request(method, path, body=body, headers=headers)
-            response = connection.getresponse()
-            # Never follow even a same-host redirect carrying credentials.
-            if response.status != 200:
-                raise SallaIdentityError("Provider rejected identity request")
-            if response.getheader("Content-Encoding", "identity").lower() != "identity":
-                raise SallaIdentityError("Unsupported provider response encoding")
-            if response.getheader("Content-Type", "").split(";")[0].strip().lower() != (
-                "application/json"
-            ):
-                raise SallaIdentityError("Invalid provider response")
-            declared = response.getheader("Content-Length")
-            if declared is not None and not 0 <= int(declared) <= _MAX_RESPONSE:
+            chunk = response.read1(min(16384, max_response + 1 - len(output)))
+            output.extend(chunk)
+            if len(output) > max_response:
                 raise SallaIdentityError("Provider response too large")
-            output = bytearray()
-            while True:
-                if monotonic() >= deadline:
-                    raise SallaIdentityError("Provider request timed out")
-                chunk = response.read1(min(16384, _MAX_RESPONSE + 1 - len(output)))
-                output.extend(chunk)
-                if len(output) > _MAX_RESPONSE:
-                    raise SallaIdentityError("Provider response too large")
-                if not chunk:
-                    return bytes(output)
-        except OSError, HTTPException, ValueError:
-            raise SallaIdentityError("Provider identity request failed") from None
-        finally:
-            connection.close()
+            if not chunk:
+                return bytes(output)
+    except OSError, HTTPException, ValueError:
+        raise SallaIdentityError("Provider identity request failed") from None
+    finally:
+        connection.close()
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -213,11 +225,34 @@ def verify_store_identity(
         if merchant_id != authorization.merchant_id:
             raise SallaIdentityError("Provider merchant mismatch")
 
+        normalized = verify_authorized_merchant(
+            transport, authorization, expected_domain=expected_domain, now=now
+        )
+        return SallaIdentity(merchant_id, user_id, normalized, expires_at)
+    except ValueError, OverflowError:
+        raise SallaIdentityError("Salla identity could not be verified") from None
+
+
+def verify_authorized_merchant(
+    transport: IdentityTransport,
+    authorization: SallaAuthorization,
+    *,
+    expected_domain: str,
+    now: datetime,
+) -> str:
+    """Recheck the current merchant/domain before read-only provider work."""
+    try:
+        if (
+            now.utcoffset() is None
+            or authorization.expires_at <= now.timestamp()
+            or not _valid_token(authorization.access_token)
+        ):
+            raise SallaIdentityError("Expired or invalid provider authorization")
         user_info = _data(transport.request("userinfo", authorization.access_token))
         merchant = user_info.get("merchant")
         if not isinstance(merchant, dict):
             raise SallaIdentityError("Invalid provider merchant")
-        if _positive_id(merchant.get("id")) != merchant_id:
+        if _positive_id(merchant.get("id")) != authorization.merchant_id:
             raise SallaIdentityError("Provider merchant mismatch")
         domain = merchant.get("domain")
         if not isinstance(domain, str) or len(domain) > 2048:
@@ -227,6 +262,6 @@ def verify_store_identity(
         normalized = normalize_store_domain(domain)
         if normalized != normalize_store_domain(expected_domain):
             raise SallaIdentityError("Provider domain mismatch")
-        return SallaIdentity(merchant_id, user_id, normalized, expires_at)
+        return normalized
     except ValueError, OverflowError:
         raise SallaIdentityError("Salla identity could not be verified") from None

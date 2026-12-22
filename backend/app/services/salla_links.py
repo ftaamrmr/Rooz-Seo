@@ -18,7 +18,7 @@ from app.models import (
 from app.services.salla_identity import SallaIdentity
 from app.services.salla_vault import EncryptedSallaCredentials
 
-LINK_COOLDOWN_SECONDS = 15
+LINK_COOLDOWN_SECONDS = 60
 LINK_ATTEMPT_TTL_SECONDS = 60
 
 

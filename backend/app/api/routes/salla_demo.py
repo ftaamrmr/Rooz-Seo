@@ -1,18 +1,47 @@
 """Opt-in, single-merchant lifecycle ingress; never an entitlement endpoint."""
 
+import json
+import uuid
 from dataclasses import dataclass, field
 
 import anyio
 from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
-from app.api.deps import SessionDep
+from app.api.deps import CurrentUser, SessionDep
 from app.core.config import settings
 from app.models import get_datetime_utc
-from app.services.salla_events import MAX_EVENT_BYTES, SallaEventError
+from app.services.salla_events import MAX_EVENT_BYTES, MAX_TOKEN_LENGTH, SallaEventError
+from app.services.salla_identity import (
+    SallaIdentityError,
+    _valid_token,
+    verify_authorized_merchant,
+    verify_store_identity,
+)
 from app.services.salla_installations import stage_signed_event
+from app.services.salla_links import (
+    SallaLinkAccessError,
+    SallaLinkError,
+    SallaLinkRateLimit,
+    begin_link,
+    finish_link,
+)
+from app.services.salla_products import SallaProductError, audit_product_page
+from app.services.salla_remote import (
+    DeadlineIdentityTransport,
+    DeadlineProductTransport,
+)
+from app.services.salla_sync import (
+    ProductSnapshotPublic,
+    begin_sync,
+    decrypt_current,
+    finish_sync,
+    read_snapshot,
+    recheck_before_fetch,
+)
 from app.services.salla_vault import SallaCredentialVault, SallaVaultError
 
 router = APIRouter(prefix="/salla/demo", tags=["salla-demo"])
@@ -55,7 +84,7 @@ def _single_header(request: Request, name: str) -> str:
     return values[0]
 
 
-async def _bounded_body(request: Request) -> bytes:
+async def _bounded_body(request: Request, max_bytes: int = MAX_EVENT_BYTES) -> bytes:
     content_type = _single_header(request, "content-type")
     if content_type.split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "Unsupported event content")
@@ -71,13 +100,13 @@ async def _bounded_body(request: Request) -> bytes:
             or len(lengths[0]) > 10
         ):
             raise HTTPException(400, "Malformed event headers")
-        if int(lengths[0]) > MAX_EVENT_BYTES:
+        if int(lengths[0]) > max_bytes:
             raise HTTPException(413, "Event too large")
     output = bytearray()
     try:
         with anyio.fail_after(5):
             async for chunk in request.stream():
-                if len(output) + len(chunk) > MAX_EVENT_BYTES:
+                if len(output) + len(chunk) > max_bytes:
                     raise HTTPException(413, "Event too large")
                 output.extend(chunk)
     except TimeoutError, ClientDisconnect:
@@ -115,3 +144,170 @@ async def demo_webhook(request: Request, session: SessionDep) -> Response:
 
     await run_in_threadpool(persist)
     return Response(status_code=204)
+
+
+def _demo_access(
+    account_id: uuid.UUID, *, products: bool = False
+) -> tuple[DemoIngress, int]:
+    # This is an operator-declared deployment gate, not a test of the firewall.
+    # Keep all flags false until a restricted staging deployment is verified.
+    if (
+        not settings.SALLA_DEMO_LINK_ENABLED
+        or not settings.SALLA_DEMO_EGRESS_VERIFIED
+        or settings.SALLA_DEMO_ACCOUNT_ID != account_id
+        or (products and not settings.SALLA_DEMO_PRODUCT_SYNC_ENABLED)
+    ):
+        raise HTTPException(404, "Not found")
+    config = _configuration()
+    app_id = settings.SALLA_DEMO_APP_ID
+    if app_id is None:
+        raise HTTPException(503, "Demo connection unavailable")
+    return config, app_id
+
+
+def _unique_token_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields: dict[str, object] = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError("Duplicate field")
+        fields[key] = value
+    return fields
+
+
+def _embedded_token(raw: bytes) -> str:
+    try:
+        parsed = json.loads(raw, object_pairs_hook=_unique_token_fields)
+        if not isinstance(parsed, dict) or set(parsed) != {"embedded_token"}:
+            raise ValueError("Invalid link request")
+        token = parsed["embedded_token"]
+        if not isinstance(token, str) or not _valid_token(token):
+            raise ValueError("Invalid link request")
+        return token
+    except ValueError, RecursionError:
+        # Never expose raw token input via framework validation responses.
+        raise HTTPException(400, "Invalid link request") from None
+
+
+def _connection_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, SallaLinkAccessError):
+        return HTTPException(404, "Store not found")
+    if isinstance(exc, SallaLinkRateLimit):
+        return HTTPException(429, "Try again later")
+    if isinstance(exc, SallaLinkError):
+        return HTTPException(409, "Salla connection unavailable")
+    return HTTPException(503, "Salla request unavailable")
+
+
+@router.post(
+    "/accounts/{account_id}/stores/{store_id}/link",
+    include_in_schema=False,
+    status_code=204,
+)
+async def demo_link(
+    account_id: uuid.UUID,
+    store_id: uuid.UUID,
+    request: Request,
+    current_user: CurrentUser,
+    session: SessionDep,
+) -> Response:
+    config, app_id = _demo_access(account_id)
+    user_id = current_user.id
+    token = _embedded_token(await _bounded_body(request, MAX_TOKEN_LENGTH * 2 + 1024))
+
+    def link() -> None:
+        try:
+            attempt = begin_link(
+                session,
+                account_id=account_id,
+                store_id=store_id,
+                user_id=user_id,
+                merchant_id=config.merchant_id,
+            )
+            authorization = config.vault.decrypt(attempt.merchant_id, attempt.encrypted)
+            if authorization.expires_at != attempt.expires_at:
+                raise SallaVaultError("Invalid provider authorization")
+            proof = verify_store_identity(
+                DeadlineIdentityTransport(),
+                authorization,
+                embedded_token=token,
+                app_id=app_id,
+                expected_domain=attempt.domain,
+                now=get_datetime_utc(),
+            )
+            finish_link(session, attempt, proof)
+            session.commit()
+        except (
+            SallaLinkError,
+            SallaVaultError,
+            SallaIdentityError,
+            SQLAlchemyError,
+        ) as exc:
+            session.rollback()
+            raise _connection_error(exc) from None
+
+    await run_in_threadpool(link)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/accounts/{account_id}/stores/{store_id}/products/sync", include_in_schema=False
+)
+def demo_sync_products(
+    account_id: uuid.UUID,
+    store_id: uuid.UUID,
+    current_user: CurrentUser,
+    session: SessionDep,
+) -> ProductSnapshotPublic:
+    config, _ = _demo_access(account_id, products=True)
+    try:
+        attempt = begin_sync(
+            session,
+            account_id=account_id,
+            store_id=store_id,
+            user_id=current_user.id,
+            merchant_id=config.merchant_id,
+        )
+        authorization = decrypt_current(config.vault, attempt)
+        verify_authorized_merchant(
+            DeadlineIdentityTransport(),
+            authorization,
+            expected_domain=attempt.domain,
+            now=get_datetime_utc(),
+        )
+        recheck_before_fetch(session, attempt)
+        raw = DeadlineProductTransport().first_page(authorization.access_token)
+        result = audit_product_page(raw, requested_page=1)
+        return finish_sync(session, attempt, result)
+    except (
+        SallaLinkError,
+        SallaVaultError,
+        SallaIdentityError,
+        SallaProductError,
+        ValidationError,
+        SQLAlchemyError,
+    ) as exc:
+        session.rollback()
+        raise _connection_error(exc) from None
+
+
+@router.get(
+    "/accounts/{account_id}/stores/{store_id}/products", include_in_schema=False
+)
+def demo_product_report(
+    account_id: uuid.UUID,
+    store_id: uuid.UUID,
+    current_user: CurrentUser,
+    session: SessionDep,
+) -> ProductSnapshotPublic:
+    config, _ = _demo_access(account_id, products=True)
+    try:
+        return read_snapshot(
+            session,
+            account_id=account_id,
+            store_id=store_id,
+            user_id=current_user.id,
+            merchant_id=config.merchant_id,
+        )
+    except (SallaLinkError, SQLAlchemyError) as exc:
+        session.rollback()
+        raise _connection_error(exc) from None

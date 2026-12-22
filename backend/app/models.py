@@ -290,6 +290,14 @@ class SallaInstallation(SQLModel, table=True):
     __table_args__ = (
         CheckConstraint("merchant_id > 0", name="ck_salla_installation_merchant"),
         CheckConstraint(
+            "(last_product_attempt_epoch IS NULL AND product_attempt_day IS NULL "
+            "AND product_daily_attempts = 0) OR "
+            "(last_product_attempt_epoch IS NOT NULL AND last_product_attempt_epoch >= 0 "
+            "AND product_attempt_day IS NOT NULL AND product_attempt_day >= 0 "
+            "AND product_daily_attempts BETWEEN 1 AND 5)",
+            name="ck_salla_installation_product_quota",
+        ),
+        CheckConstraint(
             "last_link_attempt_epoch IS NULL OR last_link_attempt_epoch >= 0",
             name="ck_salla_installation_attempt",
         ),
@@ -318,6 +326,11 @@ class SallaInstallation(SQLModel, table=True):
     last_link_attempt_epoch: int | None = Field(
         default=None, sa_column=Column(BigInteger, nullable=True)
     )
+    last_product_attempt_epoch: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    product_attempt_day: int | None = None
+    product_daily_attempts: int = 0
 
 
 class SallaStoreLink(SQLModel, table=True):
@@ -342,6 +355,23 @@ class SallaStoreLink(SQLModel, table=True):
         default_factory=get_datetime_utc,
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
+
+
+class SallaProductSnapshot(SQLModel, table=True):
+    """Latest evidence only; no raw provider response, prices or credentials."""
+
+    __tablename__ = "sallaproductsnapshot"
+    merchant_id: int = Field(
+        sa_column=Column(
+            BigInteger,
+            ForeignKey("sallastorelink.merchant_id", ondelete="CASCADE"),
+            primary_key=True,
+        )
+    )
+    last_success_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    evidence_json: str = Field(sa_column=Column(Text, nullable=False), repr=False)
 
 
 class AccountOnboard(SQLModel):

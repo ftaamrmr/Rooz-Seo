@@ -41,6 +41,18 @@ closed when Redis is unavailable. Audit reservation settings are
 `AUDIT_RESERVATION_TTL_SECONDS`.
 Enabling reservations does not enable crawling or start audit jobs.
 
+Salla demo settings are passed **only to the backend** via Compose and
+disabled by default. Keep `SALLA_DEMO_ENABLED`, `SALLA_DEMO_LINK_ENABLED`,
+`SALLA_DEMO_PRODUCT_SYNC_ENABLED` and `SALLA_DEMO_EGRESS_VERIFIED` false
+on public deployments. Use a separate staging app and exact demo account,
+merchant and app identifiers; supply secrets only via Coolify's environment
+secret configuration. The egress verification flag is only an operator
+declaration and does not enforce firewall rules. Complete the staging
+network, proxy, SDK, lifecycle and credential-management gates in
+[SALLA-INTEGRATION.md](SALLA-INTEGRATION.md) before any demo activation.
+Use `docker compose --env-file .env.example config --quiet` for
+example-only validation; do not print resolved production configuration.
+
 The backend waits for PostgreSQL and Redis health checks, applies Alembic
 migrations, creates the initial administrator/Free plan if absent, and then
 serves HTTP. The worker starts after the backend health check. Backend,
@@ -76,5 +88,6 @@ set a restart policy through the deployment overlay.
 Monitor container health, PostgreSQL disk/volume usage, Redis memory, worker
 logs, and admin error/job records.
 
-Phase 1 does not perform audits or enqueue SEO work. The worker is infrastructure
-only until a later phase registers verified tasks.
+The development branch includes opt-in technical audit work and restricted
+Salla demo functionality. Keep all audit and provider activation flags disabled
+until their separate staging and release checks pass.

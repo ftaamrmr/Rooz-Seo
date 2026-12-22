@@ -139,6 +139,7 @@ def test_postgres_link_constraint_and_revocation(db: Session, merchant_id: int) 
     from app.models import (
         Account,
         AccountMembership,
+        SallaProductSnapshot,
         SallaStoreLink,
         Store,
         User,
@@ -146,6 +147,8 @@ def test_postgres_link_constraint_and_revocation(db: Session, merchant_id: int) 
     )
     from app.services.salla_identity import SallaIdentity
     from app.services.salla_links import SallaLinkError, begin_link, finish_link
+    from app.services.salla_products import ProductFinding, ProductPageAudit
+    from app.services.salla_sync import begin_sync, finish_sync, read_snapshot
 
     account = Account(name="Link migration test")
     owner = User(email=f"{uuid.uuid4()}@example.com", hashed_password="synthetic")
@@ -184,8 +187,40 @@ def test_postgres_link_constraint_and_revocation(db: Session, merchant_id: int) 
         finish_link(db, attempt, proof)
         db.commit()
         assert db.get_one(SallaStoreLink, merchant_id).store_id == store_id
+        sync = begin_sync(
+            db,
+            account_id=account_id,
+            store_id=store_id,
+            user_id=user_id,
+            merchant_id=merchant_id,
+        )
+        saved = finish_sync(
+            db,
+            sync,
+            ProductPageAudit(
+                page=1,
+                total_pages=1,
+                reported_total_products=1,
+                inspected_products=1,
+                incomplete_product_ids=(),
+                findings=(ProductFinding(123, "missing_description"),),
+            ),
+        )
+        assert saved.evidence is not None
+        assert saved.evidence.findings[0].product_id == "123"
+        current = read_snapshot(
+            db,
+            account_id=account_id,
+            store_id=store_id,
+            user_id=user_id,
+            merchant_id=merchant_id,
+        )
+        assert current.evidence == saved.evidence
+        db.commit()
         stage(db, merchant_id, uninstall=True)
         db.commit()
+        assert db.get(SallaProductSnapshot, merchant_id) is None
+        assert db.get_one(SallaInstallation, merchant_id).product_daily_attempts == 1
         with pytest.raises(SallaLinkError):
             finish_link(db, attempt, proof)
     finally:

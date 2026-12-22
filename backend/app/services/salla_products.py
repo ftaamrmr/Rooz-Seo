@@ -44,6 +44,7 @@ class ProductPageAudit:
     inspected_products: int
     incomplete_product_ids: tuple[int, ...]
     findings: tuple[ProductFinding, ...]
+    product_names: tuple[tuple[int, str], ...] = ()
 
 
 class _VisibleText(HTMLParser):
@@ -145,6 +146,7 @@ def audit_product_page(raw: bytes, *, requested_page: int) -> ProductPageAudit:
             raise SallaProductError("Invalid product pagination")
 
         product_ids: set[int] = set()
+        product_names: dict[int, str] = {}
         incomplete: set[int] = set()
         findings: list[ProductFinding] = []
         titles: dict[str, list[int]] = defaultdict(list)
@@ -154,6 +156,10 @@ def audit_product_page(raw: bytes, *, requested_page: int) -> ProductPageAudit:
             if product_id in product_ids:
                 raise SallaProductError("Duplicate product in response")
             product_ids.add(product_id)
+            if isinstance(product.get("name"), str):
+                name = _plain_text(product["name"], html=True)
+                if name:
+                    product_names[product_id] = name[:200]
 
             if "description" not in product:
                 incomplete.add(product_id)
@@ -214,6 +220,7 @@ def audit_product_page(raw: bytes, *, requested_page: int) -> ProductPageAudit:
             reported_total_products=total,
             inspected_products=len(product_ids),
             incomplete_product_ids=tuple(sorted(incomplete)),
+            product_names=tuple(sorted(product_names.items())),
             findings=tuple(
                 sorted(findings, key=lambda finding: (finding.product_id, finding.code))
             ),

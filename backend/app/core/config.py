@@ -1,3 +1,4 @@
+import uuid
 import warnings
 from typing import Literal, Self
 
@@ -37,6 +38,11 @@ class Settings(BaseSettings):
     MAX_ACCOUNTS_PER_USER: int = Field(default=5, ge=1)
     # Off by default, and restricted to one configured demo merchant.
     SALLA_DEMO_ENABLED: bool = False
+    SALLA_DEMO_LINK_ENABLED: bool = False
+    SALLA_DEMO_PRODUCT_SYNC_ENABLED: bool = False
+    SALLA_DEMO_EGRESS_VERIFIED: bool = False
+    SALLA_DEMO_ACCOUNT_ID: uuid.UUID | None = None
+    SALLA_DEMO_APP_ID: int | None = Field(default=None, ge=1, le=2**63 - 1)
     SALLA_DEMO_MERCHANT_ID: int | None = Field(default=None, ge=1, le=2**63 - 1)
     SALLA_WEBHOOK_SECRET: SecretStr | None = None
     SALLA_VAULT_KEYS: SecretStr | None = None

@@ -34,10 +34,11 @@
   lifecycle parsing, encrypted pending storage and revocation tombstones are
   implemented. Fixed-host Salla identity verification is implemented with
   mocked transport tests. A disabled-by-default single-merchant signed
-  demo ingress, durable owner-checked linking foundation and offline
-  product-page checks are implemented. Session/link endpoint activation,
-  production ingress, egress isolation, product sync, key management and
-  live demo-store tests are release gates in [SALLA-INTEGRATION.md](SALLA-INTEGRATION.md).
+  demo ingress, owner-checked link endpoint, hard-deadline fixed provider
+  transport and one-page read-only product sync/report are implemented.
+  All demo flags are disabled. Real SDK bootstrap, production ingress,
+  deployment egress isolation, full catalog/plan quotas, key rotation,
+  refresh and live demo-store tests are release gates in [SALLA-INTEGRATION.md](SALLA-INTEGRATION.md).
 - Add optional Google Search Console, GA4, and PageSpeed integrations with
   explicit user consent, token encryption, and revocation.
 - Keep all providers replaceable through the integration interfaces.
@@ -45,8 +46,9 @@
 ## Phase 4 — Findings and GEO
 
 - The technical audit workspace includes deterministic page-level advice.
-  Offline Salla product-page findings are implemented; integrate real sync,
-  richer reports and GEO-specific evidence next.
+  A gated first-page Salla product report is implemented and tested with
+  synthetic provider responses. Verify with a real demo store, then extend
+  coverage, richer reports and GEO-specific evidence.
 - Introduce AI provider adapters only after deterministic evidence pipelines,
   data-minimization rules, and prompt/output safety controls are defined.
 - Do not present model-generated content as verified metrics.

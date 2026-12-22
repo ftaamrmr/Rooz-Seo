@@ -71,10 +71,14 @@ crawling, or prove that the authorizing Salla team member is the owner.
 The provided transport has two fixed HTTPS hosts/paths, no redirects or
 ambient proxies, validates every DNS answer, pins the numeric destination
 while retaining the TLS hostname, rejects compressed/oversized responses,
-and uses socket timeouts and an outer read-loop deadline. Actual outbound identity requests are not invoked by any route or job.
-Deployment egress isolation, a hard worker deadline including DNS/headers,
-refresh and reconciliation remain required. All identity tests substitute
-the transport, DNS and sockets rather than calling Salla.
+and uses socket timeouts and an outer read-loop deadline. The gated demo
+endpoints now use a separate child process with a 12-second
+hard timeout for each fixed request, including DNS and headers. Tokens pass
+only through stdin; no credentials are placed in arguments or the child
+environment. The process is terminated and reaped on timeout, and child
+errors/output are not logged. Deployment egress isolation, refresh and
+reconciliation remain required. Tests substitute the transport, DNS and
+sockets; a malformed-input child process test makes no network request.
 
 ## Restricted demo ingress and local link foundation
 
@@ -97,8 +101,9 @@ values to Git:
 - `SALLA_VAULT_KEYS` (JSON keyring: key IDs mapped to base64url-encoded 32-byte keys)
 - `SALLA_VAULT_ACTIVE_KEY_ID` (keyring entry)
 
-No production Compose activation or external requests are included. Before
-enabling demo ingress, wire these exact settings to the staging backend,
+Compose now passes the demo settings only to the backend; defaults remain
+disabled and no live provider requests were made. Before enabling demo
+ingress, configure the actual settings in the staging backend,
 configure TLS, proxy ingress size/time/rate limits and disable sensitive
 request/header capture in proxy logs, tracing and Sentry. Verify the actual
 registered Salla event signature strategy and delivery behavior. Public
@@ -106,24 +111,84 @@ multi-merchant ingress remains a separate release gate.
 
 Migration `d6e8b1c4f205` adds unique merchant/store associations and a persisted
 per-merchant link-attempt cooldown. `salla_links.py` checks local active
-owner membership and exact store domain, reserves a 15-second cooldown,
+owner membership and exact store domain, reserves a 60-second cooldown,
 commits before provider I/O, then locks and rechecks all mutable context,
 credentials, merchant/domain proof, and expiry in a second transaction.
 Attempts expire after 60 seconds. A link neither approves crawling nor
 grants a subscription. A revoked installation keeps the historical link
 but cannot be used for new linking. The service is tested with synthetic
-identity proofs; no link endpoint or connected-store UI is enabled until
-the external transport and demo flow are verified. Any future read path or
-sync must check current authorization, domain and entitlement.
+identity proofs and is wired to the
+restricted demo endpoint below. No real connection is enabled by default.
 
 `salla_products.py` analyzes one supplied full product-list response offline.
 It checks explicit missing descriptions, SEO titles, SEO descriptions and
 image alt text, and duplicate SEO titles within the supplied page only.
 Omitted fields are reported as incomplete evidence. It accepts at most 50
-products and 2 MiB per page, ignores pagination URLs, returns product IDs
-and deterministic evidence only, and makes no external calls. No sync job,
-merchant-facing product score, catalog-wide duplicate claim or import is
-enabled yet.
+products and 2 MiB per page, ignores pagination URLs, returns product IDs,
+optional normalized product names and deterministic
+evidence only. The parser makes no external calls on its own; the gated
+sync service below obtains a single page from the fixed product endpoint.
+No merchant-facing score or catalog-wide duplicate claim is produced.
+
+## Restricted authenticated demo link and product report
+
+Additional settings (all flags default false, no values supplied in Git):
+
+- `SALLA_DEMO_LINK_ENABLED` — gated local linking endpoint.
+- `SALLA_DEMO_PRODUCT_SYNC_ENABLED` — gated first-page product sync/report.
+- `SALLA_DEMO_EGRESS_VERIFIED` — operator declaration, **not a firewall
+  test**. Never enable until staging egress controls are actually tested.
+- `SALLA_DEMO_ACCOUNT_ID` — exact pre-approved local demo account UUID.
+- `SALLA_DEMO_APP_ID` — registered Salla app identifier.
+
+All these settings are separate from crawler flags and subscription plans.
+The following hidden endpoints also require the existing local bearer
+session, active owner membership, the exact configured demo account and
+merchant, and a matching current store. Other accounts cannot activate the
+feature. No request accepts a merchant identifier or arbitrary provider
+URL.
+
+- `POST /api/v1/salla/demo/accounts/{account_id}/stores/{store_id}/link`:
+  JSON body containing only `embedded_token`, obtained from the real Salla
+  embedded SDK during an approved demo session. The token is manually
+  parsed with bounded size and duplicate-field rejection; no validation
+  response echoes it. The server introspects it, verifies user-info and the
+  exact store domain, then durably links the merchant. No local session,
+  crawl approval or plan is granted.
+- `POST .../products/sync`: rechecks current linked merchant, token and
+  domain against user-info, then reads page 1 of
+  `GET https://api.salla.dev/admin/v2/products?page=1&per_page=20` with
+  `products.read`. No query URL or pagination links come from the provider
+  or client. Each request is separately bounded. A committed pre-I/O
+  cooldown of 120 seconds and five attempts per UTC day apply per
+  configured demo merchant (including failures; surviving local store
+  deletion/relink). Credentials are rechecked between requests and at
+  persistence. Revocation during I/O may not cancel an already in-flight
+  provider request, but blocks publishing the result.
+- `GET .../products`: returns last-attempt and last-success timestamps plus
+  the latest successful reduced evidence, or an honest empty report.
+  Rechecks current local owner, domain and unexpired installation; no
+  report access after revocation or expiry.
+
+Migration `e7a1c2d4b609` adds merchant-scoped quota counters and a latest
+snapshot keyed to the unique store link. Only reduced names/IDs, issue
+codes/counts, sampled and provider-reported counts and timestamps are
+retained. Product IDs are JSON strings to avoid JavaScript precision loss.
+Failed attempts preserve previous successful evidence and timestamps;
+signed uninstall deletes the snapshot in the same transaction as
+credential revocation. No raw provider responses, orders, customer
+records, prices or costs are persisted. The demo report is not a full
+catalog scan and does not grant any paid entitlement.
+
+The audit workspace displays a bilingual product panel only after an
+authorized report request succeeds. It is hidden when disabled, unlinked
+or authorization fails. The product action must be explicitly clicked;
+there is no automatic or scheduled sync. A previously successful result
+is visibly marked when a later attempt fails. The UI samples one page and
+never claims full-catalog coverage. The real Salla embedded SDK bootstrap,
+frame/CSP policy for approved origins, token refresh, commercial quota
+entitlements, lifecycle reconciliation and provider demo acceptance tests
+are still required. Do not enable in a public or real merchant deployment.
 
 ## Implementation gates (in order)
 
@@ -138,21 +203,21 @@ enabled yet.
    event following revocation. Never serialize credential-bearing objects with a generic serializer.
    Keep sensitive headers and contents out
    of proxy, application, tracing and error logs.
-3. **Identity adapter implemented, not wired:** confirm merchant identity
+3. **Identity adapter and hard process deadline wired to restricted demo:** confirm merchant identity
    with fixed HTTPS destinations, connection-time IP validation and TLS
    verification without redirects or ambient proxies. Configure deployment
-   egress isolation and hard request/worker deadlines; verify against a
+   egress isolation and validate the hard worker deadline; verify against a
    demo installation. Do not use a provider-returned URL for credential-bearing
    requests. Token refresh must serialize per installation, handle rotation
    atomically and fail closed on revocation.
-4. **Local linking foundation implemented, not wired:** link the verified
+4. **Restricted demo link endpoint implemented, disabled:** link the verified
    merchant to at most one Rooz account/store. Require
    both the verified Salla identity and authorization to link on the Rooz
    account. Do not infer ownership from a typed domain, a Salla user ID,
    or the presence of an active token alone. Recheck approved store
    domains and tenant rights before starting any audit.
-5. **Offline product checks implemented:** implement read-only, quota-limited
-   product/category import with explicit
+5. **First-page demo sync and report implemented, disabled:** extend to
+   commercial read-only, quota-limited product/category import with explicit
    merchant consent, a manual sync and bounded pagination/retries. Scope
    all data by account, store, and verified merchant. Show the last
    successful sync and actual results, never fabricated data.
