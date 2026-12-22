@@ -83,6 +83,9 @@
 
 ## Phase 5 — Commercial operations
 
+See [COMMERCIAL-RELEASE.md](COMMERCIAL-RELEASE.md) for the staging and
+marketplace acceptance gates.
+
 - Manual pilot plan creation, account assignment and tenant-scoped usage
   visibility are implemented; see [PLAN-ENTITLEMENTS.md](PLAN-ENTITLEMENTS.md).
   Signed demo subscription observations are available to platform admins for

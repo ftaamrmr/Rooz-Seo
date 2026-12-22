@@ -627,13 +627,20 @@ def test_signed_demo_subscription_receipts_do_not_grant_entitlements(
             headers={
                 "Content-Type": "application/json",
                 "X-Salla-Security-Strategy": "Signature",
-                "X-Salla-Signature": hmac.digest(SECRET, raw, "sha256").hex() if valid_signature else "0" * 64,
+                "X-Salla-Signature": hmac.digest(SECRET, raw, "sha256").hex()
+                if valid_signature
+                else "0" * 64,
             },
         ).status_code
 
     assert send(payload, valid_signature=False) == 400
     assert send({**payload, "merchant": MERCHANT + 1}) == 400
-    for changes in ({"item_type": "addon"}, {"store_type": "live"}, {"quantity": True}, {"end_date": "invalid"}):
+    for changes in (
+        {"item_type": "addon"},
+        {"store_type": "live"},
+        {"quantity": True},
+        {"end_date": "invalid"},
+    ):
         assert send({**payload, "data": {**payload["data"], **changes}}) == 400
     assert send(payload) == 204
     assert send(payload) == 204
@@ -645,7 +652,11 @@ def test_signed_demo_subscription_receipts_do_not_grant_entitlements(
     assert "discard" not in repr(initial)
     assert demo.session.get(SallaInstallation, MERCHANT) is None
 
-    renewed = {**payload, "event": "app.subscription.renewed", "created_at": "2026-12-23 12:00:00"}
+    renewed = {
+        **payload,
+        "event": "app.subscription.renewed",
+        "created_at": "2026-12-23 12:00:00",
+    }
     assert send(renewed) == 204
     assert send(payload) == 204
     demo.session.expire_all()

@@ -238,7 +238,6 @@ def test_postgres_link_constraint_and_revocation(db: Session, merchant_id: int) 
         db.commit()
 
 
-
 def test_subscription_receipt_is_durable_and_does_not_create_installation(
     db: Session, merchant_id: int
 ) -> None:

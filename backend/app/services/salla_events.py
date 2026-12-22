@@ -179,7 +179,11 @@ def verify_lifecycle_event(
     event = payload.get("event")
     if event == "app.uninstalled":
         return SallaUninstallation(merchant_id=merchant_id)
-    if allow_demo_subscriptions and isinstance(event, str) and event in SUBSCRIPTION_EVENTS:
+    if (
+        allow_demo_subscriptions
+        and isinstance(event, str)
+        and event in SUBSCRIPTION_EVENTS
+    ):
         return _subscription_observation(merchant_id, event, payload)
     if event != "app.store.authorize":
         raise SallaEventError("Unsupported lifecycle event")

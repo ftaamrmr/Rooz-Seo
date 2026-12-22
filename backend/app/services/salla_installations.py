@@ -10,7 +10,12 @@ from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import Session, col, delete
 
-from app.models import SallaInstallation, SallaProductSnapshot, SallaSubscriptionReceipt, get_datetime_utc
+from app.models import (
+    SallaInstallation,
+    SallaProductSnapshot,
+    SallaSubscriptionReceipt,
+    get_datetime_utc,
+)
 from app.services.salla_events import (
     SallaAuthorization,
     SallaEventError,
@@ -120,7 +125,8 @@ def _stage_subscription_receipt(
         statement.on_conflict_do_update(
             index_elements=["merchant_id"],
             set_=changes,
-            where=col(SallaSubscriptionReceipt.provider_created_at) < event.provider_created_at,
+            where=col(SallaSubscriptionReceipt.provider_created_at)
+            < event.provider_created_at,
         )
     )
     # Equal-time conflicting messages are not ordered by arrival. Preserve the
@@ -129,7 +135,8 @@ def _stage_subscription_receipt(
         update(SallaSubscriptionReceipt)
         .where(
             col(SallaSubscriptionReceipt.merchant_id) == event.merchant_id,
-            col(SallaSubscriptionReceipt.provider_created_at) == event.provider_created_at,
+            col(SallaSubscriptionReceipt.provider_created_at)
+            == event.provider_created_at,
             col(SallaSubscriptionReceipt.fingerprint) != fingerprint,
         )
         .values(has_conflict=True)

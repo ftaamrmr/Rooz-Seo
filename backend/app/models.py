@@ -409,8 +409,12 @@ class SallaSubscriptionReceipt(SQLModel, table=True):
     item_id: int = Field(sa_column=Column(BigInteger, nullable=False))
     event_type: str = Field(max_length=40)
     provider_created_at: str = Field(max_length=19)
-    period_start: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
-    period_end: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    period_start: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    period_end: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
     store_type: str = Field(max_length=16)
     fingerprint: str = Field(max_length=64, repr=False)
     has_conflict: bool = False

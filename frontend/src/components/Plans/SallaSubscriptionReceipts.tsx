@@ -17,7 +17,8 @@ interface Receipt {
 const copy = {
   ar: {
     title: "أحداث اشتراكات سلة التجريبية",
-    detail: "آخر حدث موقّع لكل متجر تجريبي، للمراجعة فقط. لا يثبت الدفع أو يمنح باقة.",
+    detail:
+      "آخر حدث موقّع لكل متجر تجريبي، للمراجعة فقط. لا يثبت الدفع أو يمنح باقة.",
     empty: "لا توجد أحداث تجريبية مستلمة.",
     merchant: "المتجر",
     subscription: "معرّف الاشتراك",
@@ -31,7 +32,8 @@ const copy = {
   },
   en: {
     title: "Salla demo subscription events",
-    detail: "Latest signed event per demo store, for review only. This does not prove payment or grant a plan.",
+    detail:
+      "Latest signed event per demo store, for review only. This does not prove payment or grant a plan.",
     empty: "No demo events received.",
     merchant: "Merchant",
     subscription: "Subscription ID",
@@ -65,22 +67,43 @@ export function SallaSubscriptionReceipts() {
           <h2 className="font-semibold">{c.title}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{c.detail}</p>
         </div>
-        <button type="button" className="text-sm text-primary underline" onClick={() => void receipts.refetch()}>{t("retry")}</button>
+        <button
+          type="button"
+          className="text-sm text-primary underline"
+          onClick={() => void receipts.refetch()}
+        >
+          {t("retry")}
+        </button>
       </div>
       {receipts.isPending ? (
-        <p role="status" className="mt-4 text-sm">{t("loading")}</p>
+        <p role="status" className="mt-4 text-sm">
+          {t("loading")}
+        </p>
       ) : receipts.isError ? (
-        <p role="alert" className="mt-4 text-sm">{t("networkError")}</p>
+        <p role="alert" className="mt-4 text-sm">
+          {t("networkError")}
+        </p>
       ) : receipts.data.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">{c.empty}</p>
       ) : (
         <ul className="mt-4 divide-y">
           {receipts.data.map((receipt) => (
             <li key={receipt.merchant_id} className="space-y-2 py-3">
-              <p className="font-medium">{labels[receipt.event_type] ?? c.observed}</p>
-              <p className="text-sm text-muted-foreground">{c.merchant}: {receipt.merchant_id} · {c.subscription}: {receipt.subscription_id}</p>
-              <p className="text-xs text-muted-foreground">{c.time}: <span dir="ltr">{receipt.provider_created_at}</span></p>
-              {receipt.has_conflict && <p className="text-sm font-medium text-destructive">{c.conflict}</p>}
+              <p className="font-medium">
+                {labels[receipt.event_type] ?? c.observed}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {c.merchant}: {receipt.merchant_id} · {c.subscription}:{" "}
+                {receipt.subscription_id}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {c.time}: <span dir="ltr">{receipt.provider_created_at}</span>
+              </p>
+              {receipt.has_conflict && (
+                <p className="text-sm font-medium text-destructive">
+                  {c.conflict}
+                </p>
+              )}
             </li>
           ))}
         </ul>
