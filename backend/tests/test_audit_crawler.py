@@ -505,8 +505,8 @@ def test_json_ld_syntax_findings_are_not_inferred_from_non_200_pages() -> None:
             b'<meta name="robots" content="nosnippet">'
             b'<meta name="googlebot" content="noindex">'
             b'<div data-nosnippet="false">private</div>'
-            b'<span data-nosnippet>private</span>'
-            b'<p data-nosnippet>unsupported element</p>',
+            b"<span data-nosnippet>private</span>"
+            b"<p data-nosnippet>unsupported element</p>",
             {"geo_googlebot_noindex", "geo_snippet_blocked", "geo_data_nosnippet"},
         ),
         (
@@ -534,7 +534,7 @@ def test_json_ld_syntax_findings_are_not_inferred_from_non_200_pages() -> None:
             b'{"@type":["Thing","https://schema.org/Product"],"description":"SENSITIVE-DESC"},'
             b'{"@type":"Organization"},'
             b'{"@type":"Product","name":{"@value":"name"},"description":["desc"]}'
-            b']}</script>',
+            b"]}</script>",
             {"geo_product_name_review", "geo_product_description_review"},
         ),
         (

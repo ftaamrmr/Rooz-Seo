@@ -100,13 +100,16 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
       : severity === "warning"
         ? c.warning
         : c.info
-  const visibleGroups = filter === "geo" ? groupFindings(geo.findings) : groups.filter(
-    (group) =>
-      filter === "all" ||
-      (filter === "priority"
-        ? group.severity === "critical" || group.severity === "warning"
-        : group.severity !== "critical" && group.severity !== "warning"),
-  )
+  const visibleGroups =
+    filter === "geo"
+      ? groupFindings(geo.findings)
+      : groups.filter(
+          (group) =>
+            filter === "all" ||
+            (filter === "priority"
+              ? group.severity === "critical" || group.severity === "warning"
+              : group.severity !== "critical" && group.severity !== "warning"),
+        )
   const number = new Intl.NumberFormat(language)
   const filters: { key: RepairFilter; label: string; count: number }[] = [
     { key: "all", label: plan.all, count: report.findings.length },
@@ -195,7 +198,10 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
             scope="technical"
             key={report.reservation_id}
           />
-          <GeoReadinessPanel report={report} onReview={() => setFilter("geo")} />
+          <GeoReadinessPanel
+            report={report}
+            onReview={() => setFilter("geo")}
+          />
           <section className="rounded-2xl border bg-card">
             <div className="border-b p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">

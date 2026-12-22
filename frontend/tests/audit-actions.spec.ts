@@ -686,7 +686,12 @@ test("GEO readiness shows only recorded notes from successful HTML pages", async
         ],
         findings: [
           finding("snippet", "/", "geo_snippet_blocked", "info"),
-          finding("product", "/product", "geo_product_description_review", "info"),
+          finding(
+            "product",
+            "/product",
+            "geo_product_description_review",
+            "info",
+          ),
           finding("ignored", "/failed", "geo_googlebot_noindex", "info"),
           finding("general", "/", "title_long", "warning"),
         ],
@@ -694,17 +699,38 @@ test("GEO readiness shows only recorded notes from successful HTML pages", async
     }),
   )
   await page.goto("/audits")
-  const geo = page.getByRole("region", { name: "Answer engine readiness (GEO)" })
+  const geo = page.getByRole("region", {
+    name: "Answer engine readiness (GEO)",
+  })
   await expect(geo).toBeVisible()
   await expect(geo.getByText("Indexing and snippet controls")).toBeVisible()
   await expect(geo.getByText("Structured data", { exact: true })).toBeVisible()
-  await expect(geo.getByText(/does not test visibility in ChatGPT/)).toBeVisible()
+  await expect(
+    geo.getByText(/does not test visibility in ChatGPT/),
+  ).toBeVisible()
   await geo.getByRole("button", { name: "View notes and repair steps" }).click()
-  await expect(page.getByRole("button", { name: /GEO notes/ })).toHaveAttribute("aria-pressed", "true")
-  await expect(page.getByRole("heading", { name: "Text snippet restricted", exact: true })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Review product description in structured data", exact: true })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Googlebot-specific noindex", exact: true })).toHaveCount(0)
-  await expect(page.getByRole("heading", { name: "Long title", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /GEO notes/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
+  await expect(
+    page.getByRole("heading", { name: "Text snippet restricted", exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole("heading", {
+      name: "Review product description in structured data",
+      exact: true,
+    }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole("heading", {
+      name: "Googlebot-specific noindex",
+      exact: true,
+    }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole("heading", { name: "Long title", exact: true }),
+  ).toHaveCount(0)
 })
 
 test("GEO readiness does not imply positive results from old or empty evidence", async ({
@@ -722,8 +748,12 @@ test("GEO readiness does not imply positive results from old or empty evidence",
     }),
   )
   await page.goto("/audits")
-  const geo = page.getByRole("region", { name: "Answer engine readiness (GEO)" })
+  const geo = page.getByRole("region", {
+    name: "Answer engine readiness (GEO)",
+  })
   await expect(geo.getByText(/This does not establish readiness/)).toBeVisible()
   await expect(geo.getByText(/Older reports may not include/)).toBeVisible()
-  await expect(geo.getByRole("button", { name: "View notes and repair steps" })).toHaveCount(0)
+  await expect(
+    geo.getByRole("button", { name: "View notes and repair steps" }),
+  ).toHaveCount(0)
 })

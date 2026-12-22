@@ -6,21 +6,26 @@ import { deriveGeoReadiness } from "@/lib/geo-readiness"
 const copy = {
   ar: {
     heading: "جاهزية المحتوى لمحركات الإجابة (GEO)",
-    intro: "راجع الأدلة الفنية التي قد تؤثر في اكتشاف المحتوى وفهمه وعرضه في البحث.",
+    intro:
+      "راجع الأدلة الفنية التي قد تؤثر في اكتشاف المحتوى وفهمه وعرضه في البحث.",
     eligible: "صفحات HTML ناجحة في هذا الفحص",
     affected: "صفحات بها ملاحظات GEO مسجلة",
     review: "عرض الملاحظات وخطوات الإصلاح",
-    noEvidence: "لا توجد ملاحظات GEO مسجلة في هذه العينة. لا يعني ذلك أن الجاهزية مؤكدة.",
+    noEvidence:
+      "لا توجد ملاحظات GEO مسجلة في هذه العينة. لا يعني ذلك أن الجاهزية مؤكدة.",
     noPages: "لا توجد صفحات HTML ناجحة يمكن الاستناد إليها.",
-    oldReport: "قد لا تتضمن التقارير القديمة الفحوص الجديدة. أعد الفحص للحصول على أحدث الأدلة.",
-    limitation: "هذا فحص لإشارات HTML المتاحة فقط، وليس اختبارًا لظهور موقعك في ChatGPT أو Google AI، ولا يراجع robots.txt أو ترويسات HTTP أو المحتوى الناتج بعد JavaScript. لا توجد درجة GEO تقديرية.",
+    oldReport:
+      "قد لا تتضمن التقارير القديمة الفحوص الجديدة. أعد الفحص للحصول على أحدث الأدلة.",
+    limitation:
+      "هذا فحص لإشارات HTML المتاحة فقط، وليس اختبارًا لظهور موقعك في ChatGPT أو Google AI، ولا يراجع robots.txt أو ترويسات HTTP أو المحتوى الناتج بعد JavaScript. لا توجد درجة GEO تقديرية.",
     guide: "إرشادات Google لتحسين الظهور في ميزات الذكاء الاصطناعي",
     notes: "ملاحظات",
     pages: "صفحات",
     categories: {
       discovery: {
         title: "الفهرسة وعرض المقتطفات",
-        action: "تحقق من أن قيود الفهرسة والمقتطفات مقصودة؛ حافظ على خصوصية الصفحات الخاصة.",
+        action:
+          "تحقق من أن قيود الفهرسة والمقتطفات مقصودة؛ حافظ على خصوصية الصفحات الخاصة.",
       },
       clarity: {
         title: "وضوح محتوى الصفحة",
@@ -28,35 +33,43 @@ const copy = {
       },
       product: {
         title: "البيانات المنظمة",
-        action: "راجع صياغة JSON-LD وحقول اسم ووصف المنتج المعلنة مع مطوّر القالب.",
+        action:
+          "راجع صياغة JSON-LD وحقول اسم ووصف المنتج المعلنة مع مطوّر القالب.",
       },
     },
   },
   en: {
     heading: "Answer engine readiness (GEO)",
-    intro: "Review recorded technical evidence that may affect content discovery, understanding and search presentation.",
+    intro:
+      "Review recorded technical evidence that may affect content discovery, understanding and search presentation.",
     eligible: "Successful HTML pages in this audit",
     affected: "Pages with recorded GEO notes",
     review: "View notes and repair steps",
-    noEvidence: "No GEO notes were recorded in this sample. This does not establish readiness.",
+    noEvidence:
+      "No GEO notes were recorded in this sample. This does not establish readiness.",
     noPages: "No successfully fetched HTML pages are available as evidence.",
-    oldReport: "Older reports may not include the new checks. Run another audit for current evidence.",
-    limitation: "This checks available HTML signals only. It does not test visibility in ChatGPT or Google AI, robots.txt, HTTP headers or JavaScript-rendered content. There is no estimated GEO score.",
+    oldReport:
+      "Older reports may not include the new checks. Run another audit for current evidence.",
+    limitation:
+      "This checks available HTML signals only. It does not test visibility in ChatGPT or Google AI, robots.txt, HTTP headers or JavaScript-rendered content. There is no estimated GEO score.",
     guide: "Google guidance for generative AI search features",
     notes: "notes",
     pages: "pages",
     categories: {
       discovery: {
         title: "Indexing and snippet controls",
-        action: "Confirm exclusions and snippet preferences are intentional; preserve private-page restrictions.",
+        action:
+          "Confirm exclusions and snippet preferences are intentional; preserve private-page restrictions.",
       },
       clarity: {
         title: "Content clarity",
-        action: "Write clear titles and descriptions that match the actual page.",
+        action:
+          "Write clear titles and descriptions that match the actual page.",
       },
       product: {
         title: "Structured data",
-        action: "Review JSON-LD syntax and literal product name and description fields with your theme developer.",
+        action:
+          "Review JSON-LD syntax and literal product name and description fields with your theme developer.",
       },
     },
   },
@@ -88,10 +101,12 @@ export function GeoReadinessPanel({
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        {([
-          [c.eligible, analysis.inspectedPages],
-          [c.affected, analysis.affectedPages],
-        ] as const).map(([label, value]) => (
+        {(
+          [
+            [c.eligible, analysis.inspectedPages],
+            [c.affected, analysis.affectedPages],
+          ] as const
+        ).map(([label, value]) => (
           <div key={label} className="rounded-xl bg-muted/50 p-3">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">
@@ -108,12 +123,17 @@ export function GeoReadinessPanel({
               .map((category) => (
                 <li key={category.key} className="space-y-2 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold">{c.categories[category.key].title}</p>
+                    <p className="text-sm font-semibold">
+                      {c.categories[category.key].title}
+                    </p>
                     <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">
-                      {number.format(category.count)} {c.notes} · {number.format(category.pages)} {c.pages}
+                      {number.format(category.count)} {c.notes} ·{" "}
+                      {number.format(category.pages)} {c.pages}
                     </span>
                   </div>
-                  <p className="text-sm text-muted-foreground">{c.categories[category.key].action}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {c.categories[category.key].action}
+                  </p>
                 </li>
               ))}
           </ul>

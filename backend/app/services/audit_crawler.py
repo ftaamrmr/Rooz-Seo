@@ -124,7 +124,9 @@ _PRODUCT_TYPES = ("Product", "https://schema.org/Product", "http://schema.org/Pr
 def _missing_literal_field(node: dict[str, object], key: str) -> bool:
     value = node.get(key)
     # Do not treat complex JSON-LD value objects or language maps as absent.
-    return value is None or (isinstance(value, str) and not value.strip()) or value == []
+    return (
+        value is None or (isinstance(value, str) and not value.strip()) or value == []
+    )
 
 
 def _review_product_declarations(document: object) -> tuple[int, int]:
@@ -143,8 +145,7 @@ def _review_product_declarations(document: object) -> tuple[int, int]:
             declared = node.get("@type")
             types = declared if isinstance(declared, list) else [declared]
             if any(
-                isinstance(value, str) and value in _PRODUCT_TYPES
-                for value in types
+                isinstance(value, str) and value in _PRODUCT_TYPES for value in types
             ):
                 # These are literal fields only. Aliases and @nest may supply
                 # them semantically; this is a review hint, never validation.
@@ -242,8 +243,8 @@ class _SEOParser(HTMLParser):
                             parse_float=str,
                             parse_constant=_reject_json_constant,
                         )
-                        missing_name, missing_description = _review_product_declarations(
-                            value
+                        missing_name, missing_description = (
+                            _review_product_declarations(value)
                         )
                         self.product_nodes_missing_name += missing_name
                         self.product_nodes_missing_description += missing_description
@@ -760,7 +761,10 @@ def _findings_for_page(
     if parsed.robots_noindex:
         findings.append(
             CrawlFinding(
-                url, "robots_noindex", "info", "Robots meta tag contains noindex or none"
+                url,
+                "robots_noindex",
+                "info",
+                "Robots meta tag contains noindex or none",
             )
         )
     return findings
