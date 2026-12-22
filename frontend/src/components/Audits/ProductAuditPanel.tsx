@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Download, PackageSearch } from "lucide-react"
 import { ActionChecklist } from "@/components/Audits/ActionChecklist"
+import { ProductSeoDraft } from "@/components/Audits/ProductSeoDraft"
 import { useLanguage } from "@/components/LanguageProvider"
 import { type PlanCandidate, selectPlanTasks } from "@/lib/action-plan"
 import { ApiRequestError, apiRequest, type StoreSummary } from "@/lib/api"
@@ -141,6 +142,7 @@ const copy = {
 
 type FindingCode = keyof typeof copy.en.codes
 interface ProductSnapshot {
+  ai_draft_enabled?: boolean
   page_limit?: number
   last_attempt_at: string | null
   last_success_at: string | null
@@ -355,6 +357,18 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
             tasks={tasks}
             scope="product"
             key={data.last_success_at}
+          />
+        </div>
+      )}
+      {data.ai_draft_enabled && data.last_success_at && evidence && evidence.product_names.length > 0 && (
+        <div className="mt-4" hidden={report.isFetching || sync.isPending}>
+          <ProductSeoDraft
+            key={`${path}:${data.last_success_at}`}
+            path={path}
+            products={evidence.product_names}
+            onAccessChanged={() => {
+              void queryClient.invalidateQueries({ queryKey: key, exact: true })
+            }}
           />
         </div>
       )}

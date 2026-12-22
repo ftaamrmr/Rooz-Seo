@@ -298,6 +298,14 @@ class SallaInstallation(SQLModel, table=True):
             name="ck_salla_installation_product_quota",
         ),
         CheckConstraint(
+            "(last_ai_attempt_epoch IS NULL AND ai_attempt_day IS NULL "
+            "AND ai_daily_attempts = 0) OR "
+            "(last_ai_attempt_epoch IS NOT NULL AND last_ai_attempt_epoch >= 0 "
+            "AND ai_attempt_day IS NOT NULL AND ai_attempt_day >= 0 "
+            "AND ai_daily_attempts BETWEEN 1 AND 5)",
+            name="ck_salla_installation_ai_quota",
+        ),
+        CheckConstraint(
             "last_link_attempt_epoch IS NULL OR last_link_attempt_epoch >= 0",
             name="ck_salla_installation_attempt",
         ),
@@ -331,6 +339,11 @@ class SallaInstallation(SQLModel, table=True):
     )
     product_attempt_day: int | None = None
     product_daily_attempts: int = 0
+    last_ai_attempt_epoch: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    ai_attempt_day: int | None = None
+    ai_daily_attempts: int = 0
 
 
 class SallaStoreLink(SQLModel, table=True):

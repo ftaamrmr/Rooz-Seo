@@ -111,6 +111,7 @@ class ProductEvidencePublic(BaseModel):
 
 
 class ProductSnapshotPublic(BaseModel):
+    ai_draft_enabled: bool = False
     page_limit: int = Field(default=1, ge=1, le=MAX_DEMO_PAGES)
     last_attempt_at: datetime | None = None
     last_success_at: datetime | None = None

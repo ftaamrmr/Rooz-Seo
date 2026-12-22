@@ -258,6 +258,7 @@ def test_link_and_sync_returns_only_current_sample(linked: DemoFixture) -> None:
     client, prefix = linked.client, linked.prefix
     assert client.get(prefix + "/products").json() == {
         "page_limit": 1,
+        "ai_draft_enabled": False,
         "last_attempt_at": None,
         "last_success_at": None,
         "evidence": None,
@@ -490,3 +491,105 @@ def test_failed_second_page_preserves_previous_success(
     assert new["evidence"] == old["evidence"]
     assert new["last_success_at"] == old["last_success_at"]
     assert new["last_attempt_at"] != old["last_attempt_at"]
+
+
+def enable_drafts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "SALLA_DEMO_AI_DRAFT_ENABLED", True)
+    monkeypatch.setattr(settings, "SALLA_DEMO_AI_EGRESS_VERIFIED", True)
+    monkeypatch.setattr(settings, "GROQ_API_KEY", SecretStr("synthetic-ai-key"))
+
+
+def test_ai_draft_requires_explicit_consent_and_owner(
+    linked: DemoFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.seo_ai import DraftInput, SeoDraft
+
+    client, prefix = linked.client, linked.prefix
+    path = prefix + "/products/ai-draft"
+    request = {
+        "product_id": "555",
+        "language": "ar",
+        "facts": "عبوة 6 مل",
+        "consent": True,
+    }
+    assert client.post(prefix + "/products/sync").status_code == 200
+    assert client.post(path, json=request).status_code == 404
+    enable_drafts(monkeypatch)
+    calls: list[str] = []
+
+    def generate(key: str, name: str, data: DraftInput) -> SeoDraft:
+        assert key == "synthetic-ai-key"
+        assert name == "عود فاخر"
+        assert data.facts == "عبوة 6 مل"
+        calls.append(name)
+        return SeoDraft("عود فاخر", "عبوة 6 مل", "عود فاخر بعبوة 6 مل")
+
+    monkeypatch.setattr("app.api.routes.salla_demo.generate_draft", generate)
+    assert client.get(prefix + "/products").json()["ai_draft_enabled"] is True
+    assert client.post(path, json={**request, "consent": False}).status_code == 400
+    assert client.post(path, json={**request, "product_id": "999"}).status_code == 404
+    linked.selected_user[0] = linked.member
+    assert client.post(path, json=request).status_code == 404
+    assert calls == []
+    linked.selected_user[0] = linked.owner
+    response = client.post(path, json=request)
+    assert response.status_code == 200, response.text
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.json()["title"] == "عود فاخر"
+    assert "synthetic-ai-key" not in response.text
+    assert client.post(path, json=request).status_code == 429
+    assert calls == ["عود فاخر"]
+
+
+def test_ai_draft_revocation_discards_output(
+    linked: DemoFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.seo_ai import DraftInput, SeoDraft
+
+    enable_drafts(monkeypatch)
+    assert linked.client.post(linked.prefix + "/products/sync").status_code == 200
+
+    def generate(_key: str, _name: str, _request: DraftInput) -> SeoDraft:
+        authorize(linked, uninstall=True)
+        return SeoDraft("discard-me", "discard-me", "discard-me")
+
+    monkeypatch.setattr("app.api.routes.salla_demo.generate_draft", generate)
+    response = linked.client.post(
+        linked.prefix + "/products/ai-draft",
+        json={
+            "product_id": "555",
+            "language": "en",
+            "facts": "6 ml",
+            "consent": True,
+        },
+    )
+    assert response.status_code == 409
+    assert "discard-me" not in response.text
+
+
+def test_ai_failure_spends_durable_attempt(
+    linked: DemoFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.seo_ai import DraftInput, SeoDraft, SeoDraftError
+
+    enable_drafts(monkeypatch)
+    assert linked.client.post(linked.prefix + "/products/sync").status_code == 200
+
+    def fail(_key: str, _name: str, _request: DraftInput) -> SeoDraft:
+        raise SeoDraftError("private failure information")
+
+    monkeypatch.setattr("app.api.routes.salla_demo.generate_draft", fail)
+    request = {
+        "product_id": "555",
+        "language": "en",
+        "facts": "6 ml",
+        "consent": True,
+    }
+    path = linked.prefix + "/products/ai-draft"
+    response = linked.client.post(path, json=request)
+    assert response.status_code == 503
+    assert "private failure information" not in response.text
+    linked.session.expire_all()
+    row = linked.session.get_one(SallaInstallation, MERCHANT)
+    assert row.ai_daily_attempts == 1
+    assert linked.client.post(path, json=request).status_code == 429

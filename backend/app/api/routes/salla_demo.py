@@ -14,6 +14,7 @@ from starlette.requests import ClientDisconnect
 from app.api.deps import CurrentUser, SessionDep
 from app.core.config import settings
 from app.models import get_datetime_utc
+from app.services.salla_ai_draft import begin_draft, recheck_draft
 from app.services.salla_events import MAX_EVENT_BYTES, MAX_TOKEN_LENGTH, SallaEventError
 from app.services.salla_identity import (
     SallaIdentityError,
@@ -48,6 +49,14 @@ from app.services.salla_sync import (
     recheck_before_fetch,
 )
 from app.services.salla_vault import SallaCredentialVault, SallaVaultError
+from app.services.seo_ai import (
+    MAX_INPUT_BYTES,
+    SeoDraft,
+    SeoDraftError,
+    generate_draft,
+    parse_input,
+    valid_key,
+)
 
 router = APIRouter(prefix="/salla/demo", tags=["salla-demo"])
 
@@ -168,6 +177,16 @@ def _demo_access(
     if app_id is None:
         raise HTTPException(503, "Demo connection unavailable")
     return config, app_id
+
+
+def _ai_available() -> bool:
+    key = settings.GROQ_API_KEY
+    return (
+        settings.SALLA_DEMO_AI_DRAFT_ENABLED
+        and settings.SALLA_DEMO_AI_EGRESS_VERIFIED
+        and key is not None
+        and valid_key(key.get_secret_value())
+    )
 
 
 def _unique_token_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -295,7 +314,10 @@ def demo_sync_products(
         )
         snapshot = finish_sync(session, attempt, result)
         return snapshot.model_copy(
-            update={"page_limit": MAX_DEMO_PAGES if expanded else 1}
+            update={
+                "page_limit": MAX_DEMO_PAGES if expanded else 1,
+                "ai_draft_enabled": _ai_available(),
+            }
         )
     except (
         SallaLinkError,
@@ -331,9 +353,59 @@ def demo_product_report(
             update={
                 "page_limit": MAX_DEMO_PAGES
                 if settings.SALLA_DEMO_MULTI_PAGE_ENABLED
-                else 1
+                else 1,
+                "ai_draft_enabled": _ai_available(),
             }
         )
     except (SallaLinkError, SQLAlchemyError) as exc:
         session.rollback()
         raise _connection_error(exc) from None
+
+
+@router.post(
+    "/accounts/{account_id}/stores/{store_id}/products/ai-draft",
+    include_in_schema=False,
+)
+async def demo_product_draft(
+    account_id: uuid.UUID,
+    store_id: uuid.UUID,
+    request: Request,
+    response: Response,
+    current_user: CurrentUser,
+    session: SessionDep,
+) -> SeoDraft:
+    config, _ = _demo_access(account_id, products=True)
+    key = settings.GROQ_API_KEY
+    if not _ai_available() or key is None:
+        raise HTTPException(404, "Not found")
+    try:
+        draft_input = parse_input(await _bounded_body(request, MAX_INPUT_BYTES))
+    except SeoDraftError:
+        raise HTTPException(400, "Invalid draft input") from None
+    user_id = current_user.id
+
+    def draft() -> SeoDraft:
+        try:
+            attempt = begin_draft(
+                session,
+                account_id=account_id,
+                store_id=store_id,
+                user_id=user_id,
+                merchant_id=config.merchant_id,
+                product_id=draft_input.product_id,
+            )
+            recheck_draft(session, attempt)
+            result = generate_draft(key.get_secret_value(), attempt.name, draft_input)
+            recheck_draft(session, attempt)
+            if not _ai_available():
+                raise SallaLinkError("Draft unavailable")
+            return result
+        except (SallaLinkError, SQLAlchemyError) as exc:
+            session.rollback()
+            raise _connection_error(exc) from None
+        except (SeoDraftError, ValidationError):
+            session.rollback()
+            raise HTTPException(503, "Draft unavailable") from None
+
+    response.headers["Cache-Control"] = "no-store"
+    return await run_in_threadpool(draft)

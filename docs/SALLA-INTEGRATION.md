@@ -256,3 +256,30 @@ until Salla actually grants it.
 Production readiness also requires a disposable staging deployment to validate
 migrations, backup/restore, HTTPS, isolated database/Redis, resource limits,
 worker recovery, monitoring, and real end-to-end provider authorization.
+
+### Optional AI product-copy pilot
+
+The linked demo store's owner can request an Arabic or English SEO title,
+meta description and product description for a named product in the latest
+persisted product sample. The merchant supplies confirmed product facts and
+explicitly consents to sending those facts and the product name to Groq.
+This is an editable, copy-only draft; Rooz SEO never publishes it to Salla.
+AI can invent or misinterpret facts, so the merchant must verify every claim.
+
+- Both `SALLA_DEMO_AI_DRAFT_ENABLED` and
+  `SALLA_DEMO_AI_EGRESS_VERIFIED` default to false; the existing restricted demo
+  account/merchant/link/product gates still apply.
+- Set `GROQ_API_KEY` only in the backend's secret environment in a restricted
+  staging deployment. Do not send credentials, customer data or private facts.
+- Before activating the separate AI gate, verify outbound allowlisting for
+  `api.groq.com:443`, DNS/TLS pinning, direct connectivity and provider data
+  handling/retention and cost limits; review the notice with the merchant.
+  The operator gate does not itself configure a firewall.
+- The fixed model is `openai/gpt-oss-20b`. Requests are time-, size- and
+  token-bounded, without redirects, arbitrary endpoints, retries or tools.
+- Five attempts per UTC day with a 60-second cooldown are reserved durably under
+  the merchant installation lock, including failed calls. Authorization and
+  the snapshot are rechecked before and after I/O; no draft is persisted.
+- This is still a single-merchant pilot, not a general paid plan or a verified
+  live provider integration. Confirm real provider compatibility, consent,
+  quota behavior under contention and security checks before public launch.

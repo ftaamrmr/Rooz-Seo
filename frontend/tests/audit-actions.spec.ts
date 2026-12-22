@@ -534,3 +534,61 @@ test("Product action plan uses recorded findings and labels incomplete records",
   await plan.getByRole("checkbox").first().check()
   await expect(plan.getByText("Tasks reviewed: 1 / 3")).toBeVisible()
 })
+
+test("AI copy is opt-in, product-scoped and editable without publishing", async ({
+  page,
+}) => {
+  await mockAudit(page, [])
+  const endpoint = `**/salla/demo/accounts/${accountId}/stores/${storeId}/products`
+  await page.route(endpoint, (route) =>
+    route.fulfill({
+      json: {
+        ai_draft_enabled: true,
+        last_attempt_at: date,
+        last_success_at: date,
+        evidence: {
+          scope: "first_page",
+          inspected_products: 1,
+          reported_total_products: 1,
+          incomplete_product_ids: [],
+          findings: [],
+          product_names: [{ product_id: "555", name: "Oud" }],
+        },
+      },
+    }),
+  )
+  let count = 0
+  await page.route(`${endpoint}/ai-draft`, async (route) => {
+    count += 1
+    expect(route.request().postDataJSON()).toEqual({
+      product_id: "555",
+      facts: "6 ml",
+      language: "en",
+      consent: true,
+    })
+    await route.fulfill({
+      json: {
+        title: "Oud",
+        meta_description: "6 ml",
+        description: "Oud in a 6 ml package.",
+      },
+    })
+  })
+  await page.goto("/audits")
+  const panel = page.getByRole("region", { name: "Product copy assistant" })
+  await expect(panel).toBeVisible()
+  await panel.getByLabel("Choose product").selectOption("555")
+  await panel.getByLabel("Confirmed product facts").fill("6 ml")
+  await panel.getByLabel("Draft language").selectOption("en")
+  const generate = panel.getByRole("button", { name: "Generate draft" })
+  await expect(generate).toBeDisabled()
+  expect(count).toBe(0)
+  await panel.getByRole("checkbox").check()
+  await generate.click()
+  await expect(panel.getByLabel("SEO title", { exact: true })).toHaveValue("Oud")
+  await panel.getByLabel("SEO title", { exact: true }).fill("Reviewed oud")
+  await expect(panel.getByLabel("SEO title", { exact: true })).toHaveValue(
+    "Reviewed oud",
+  )
+  expect(count).toBe(1)
+})

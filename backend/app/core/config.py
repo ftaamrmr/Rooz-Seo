@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     SALLA_DEMO_LINK_ENABLED: bool = False
     SALLA_DEMO_PRODUCT_SYNC_ENABLED: bool = False
     SALLA_DEMO_MULTI_PAGE_ENABLED: bool = False
+    SALLA_DEMO_AI_DRAFT_ENABLED: bool = False
+    SALLA_DEMO_AI_EGRESS_VERIFIED: bool = False
+    GROQ_API_KEY: SecretStr | None = None
     SALLA_DEMO_EGRESS_VERIFIED: bool = False
     SALLA_DEMO_ACCOUNT_ID: uuid.UUID | None = None
     SALLA_DEMO_APP_ID: int | None = Field(default=None, ge=1, le=2**63 - 1)

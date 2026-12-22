@@ -60,8 +60,11 @@
   and unchecked blocks separately. Never execute scripts, fetch external
   sources/contexts, or retain raw JSON-LD. This is not a schema validator,
   rich-results test, factual content check or AI-visibility metric.
-- Introduce AI provider adapters only after deterministic evidence pipelines,
-  data-minimization rules, and prompt/output safety controls are defined.
+- Restricted opt-in AI product-copy drafts use the named product in the
+  authorized demo snapshot and merchant-confirmed facts, with explicit consent,
+  durable trial quotas, a fixed-host provider and editable copy-only output.
+  Verify provider behavior and operational/data-handling gates before
+  activation; no AI keyword-ranking or factual verification claims.
 - Do not present model-generated content as verified metrics.
 
 ## Phase 5 — Commercial operations
