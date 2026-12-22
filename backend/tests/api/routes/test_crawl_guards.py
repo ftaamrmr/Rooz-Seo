@@ -118,17 +118,26 @@ def test_approval_and_audit_limits(
     assert listed.status_code == 200
     assert [row["id"] for row in listed.json()] == [first.json()["id"]]
     assert first.json()["execution_requested_at"] is None
-    assert client.get(
-        url, headers=owner_headers, params={"store_id": str(store.id)}
-    ).json() == listed.json()
-    assert client.get(
-        url, headers=owner_headers, params={"store_id": str(other_store.id)}
-    ).json() == []
-    assert client.get(
-        f"{settings.API_V1_STR}/accounts/{other_account.id}"
-        f"/stores/{store.id}/audit-capabilities",
-        headers=outsider_headers,
-    ).status_code == 404
+    assert (
+        client.get(
+            url, headers=owner_headers, params={"store_id": str(store.id)}
+        ).json()
+        == listed.json()
+    )
+    assert (
+        client.get(
+            url, headers=owner_headers, params={"store_id": str(other_store.id)}
+        ).json()
+        == []
+    )
+    assert (
+        client.get(
+            f"{settings.API_V1_STR}/accounts/{other_account.id}"
+            f"/stores/{store.id}/audit-capabilities",
+            headers=outsider_headers,
+        ).status_code
+        == 404
+    )
     results = client.get(results_url, headers=owner_headers)
     assert results.status_code == 200
     assert results.json()["status"] == "reserved"

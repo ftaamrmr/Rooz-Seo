@@ -1,15 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { AlertCircle, CheckCircle2, Clock3, RefreshCw, ScanSearch, Store } from "lucide-react"
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock3,
+  RefreshCw,
+  ScanSearch,
+  Store,
+} from "lucide-react"
 import { useState } from "react"
 import type { AuditResultsPublic } from "@/client"
 import { AuditReport } from "@/components/Audits/AuditReport"
 import { useLanguage } from "@/components/LanguageProvider"
-import { ApiRequestError, apiRequest, type Collection, type StoreSummary } from "@/lib/api"
+import {
+  ApiRequestError,
+  apiRequest,
+  type Collection,
+  type StoreSummary,
+} from "@/lib/api"
 import {
   type AuditCapabilities,
-  auditCopy,
   type AuditReservation,
+  auditCopy,
   auditStatus,
   isActiveAudit,
 } from "@/lib/audit-report"
@@ -43,34 +55,58 @@ function AuditsPage() {
         <p className="mt-2 text-muted-foreground">{c.description}</p>
       </header>
       {stores.isPending ? (
-        <p role="status" className="rounded-2xl border bg-card p-6 text-muted-foreground">{t("loading")}</p>
+        <p
+          role="status"
+          className="rounded-2xl border bg-card p-6 text-muted-foreground"
+        >
+          {t("loading")}
+        </p>
       ) : stores.isError ? (
         <div role="alert" className="rounded-2xl border bg-card p-6">
           <p>{t("networkError")}</p>
-          <button type="button" className="mt-3 text-sm font-medium text-primary" onClick={() => stores.refetch()}>{t("retry")}</button>
+          <button
+            type="button"
+            className="mt-3 text-sm font-medium text-primary"
+            onClick={() => stores.refetch()}
+          >
+            {t("retry")}
+          </button>
         </div>
       ) : !selectedStore ? (
         <section className="rounded-2xl border bg-card p-8 text-center">
           <Store className="mx-auto mb-4 size-10 text-primary" />
           <p className="text-muted-foreground">{c.noStore}</p>
-          <Link to="/onboarding" className="mt-5 inline-flex rounded-xl bg-primary px-4 py-3 text-sm font-medium text-primary-foreground">
+          <Link
+            to="/onboarding"
+            className="mt-5 inline-flex rounded-xl bg-primary px-4 py-3 text-sm font-medium text-primary-foreground"
+          >
             {t("addStore")}
           </Link>
         </section>
       ) : (
         <>
           <div className="max-w-md">
-            <label className="mb-2 block text-sm font-medium" htmlFor="audit-store">{c.chooseStore}</label>
+            <label
+              className="mb-2 block text-sm font-medium"
+              htmlFor="audit-store"
+            >
+              {c.chooseStore}
+            </label>
             <select
               id="audit-store"
               value={selectedStore.id}
               onChange={(event) => {
-                void navigate({ search: { store: event.target.value }, replace: true })
+                void navigate({
+                  search: { store: event.target.value },
+                  replace: true,
+                })
               }}
               className="h-11 w-full rounded-xl border bg-background px-3 text-sm"
             >
               {stores.data.data.map((store) => (
-                <option value={store.id} key={store.id}>{store.name} — {store.domain}</option>
+                <option value={store.id} key={store.id}>
+                  {store.name} — {store.domain}
+                </option>
               ))}
             </select>
           </div>
@@ -93,30 +129,42 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
   const historyKey = ["audit-history", store.account_id, store.id]
   const capability = useQuery({
     queryKey: ["audit-capability", store.account_id, store.id],
-    queryFn: () => apiRequest<AuditCapabilities>(`/accounts/${store.account_id}/stores/${store.id}/audit-capabilities`),
+    queryFn: () =>
+      apiRequest<AuditCapabilities>(
+        `/accounts/${store.account_id}/stores/${store.id}/audit-capabilities`,
+      ),
   })
   const history = useQuery({
     queryKey: [...historyKey, historyPage],
-    queryFn: () => apiRequest<AuditReservation[]>(`${base}?store_id=${encodeURIComponent(store.id)}&skip=${historyPage * HISTORY_LIMIT}&limit=${HISTORY_LIMIT}`),
-    refetchInterval: (query) => query.state.data?.some(isActiveAudit) ? 5000 : false,
+    queryFn: () =>
+      apiRequest<AuditReservation[]>(
+        `${base}?store_id=${encodeURIComponent(store.id)}&skip=${historyPage * HISTORY_LIMIT}&limit=${HISTORY_LIMIT}`,
+      ),
+    refetchInterval: (query) =>
+      query.state.data?.some(isActiveAudit) ? 5000 : false,
   })
-  const selected = history.data?.find((audit) => audit.id === selectedId) ?? history.data?.[0]
+  const selected =
+    history.data?.find((audit) => audit.id === selectedId) ?? history.data?.[0]
   const results = useQuery({
     queryKey: ["audit-results", store.account_id, selected?.id],
-    queryFn: () => apiRequest<AuditResultsPublic>(`${base}/${selected?.id}/results`),
+    queryFn: () =>
+      apiRequest<AuditResultsPublic>(`${base}/${selected?.id}/results`),
     enabled: Boolean(selected),
     refetchInterval: selected && isActiveAudit(selected) ? 5000 : false,
   })
   const maxPages = capability.data?.max_pages ?? 0
   const pageLimit = Math.max(1, Math.min(requestedLimit, maxPages || 1))
-  const pageOptions = Array.from(new Set([1, 5, 10, 20, 50, pageLimit, maxPages]))
+  const pageOptions = Array.from(
+    new Set([1, 5, 10, 20, 50, pageLimit, maxPages]),
+  )
     .filter((value) => value > 0 && value <= maxPages)
     .sort((a, b) => a - b)
   const create = useMutation({
-    mutationFn: () => apiRequest<AuditReservation>(base, {
-      method: "POST",
-      body: JSON.stringify({ store_id: store.id, page_limit: pageLimit }),
-    }),
+    mutationFn: () =>
+      apiRequest<AuditReservation>(base, {
+        method: "POST",
+        body: JSON.stringify({ store_id: store.id, page_limit: pageLimit }),
+      }),
     retry: false,
     onSuccess: async (audit) => {
       setHistoryPage(0)
@@ -129,12 +177,15 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
     },
   })
   const cancel = useMutation({
-    mutationFn: (auditId: string) => apiRequest<AuditReservation>(`${base}/${auditId}`, { method: "DELETE" }),
+    mutationFn: (auditId: string) =>
+      apiRequest<AuditReservation>(`${base}/${auditId}`, { method: "DELETE" }),
     retry: false,
     onSettled: async () => {
       setConfirmCancel(null)
       await queryClient.invalidateQueries({ queryKey: historyKey })
-      await queryClient.invalidateQueries({ queryKey: ["audit-results", store.account_id] })
+      await queryClient.invalidateQueries({
+        queryKey: ["audit-results", store.account_id],
+      })
     },
   })
   const hasActiveRequest = history.data?.some(
@@ -177,52 +228,107 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
       <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="mb-3 grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><ScanSearch className="size-6" /></div>
+            <div className="mb-3 grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <ScanSearch className="size-6" />
+            </div>
             <h2 className="break-words text-2xl font-semibold">{store.name}</h2>
-            <p className="mt-1 break-all text-sm text-muted-foreground" dir="ltr">{store.domain}</p>
+            <p
+              className="mt-1 break-all text-sm text-muted-foreground"
+              dir="ltr"
+            >
+              {store.domain}
+            </p>
           </div>
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted" onClick={refresh}>
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted"
+            onClick={refresh}
+          >
             <RefreshCw className="size-4" /> {c.refresh}
           </button>
         </div>
         <div className="mt-5 flex flex-wrap items-end gap-3">
           {capability.data?.can_request && (
             <div className="grow sm:grow-0">
-              <label htmlFor="audit-limit" className="mb-1 block text-sm font-medium">{c.pageLimit}</label>
-              <select id="audit-limit" className="h-11 min-w-24 rounded-xl border bg-background px-3" value={pageLimit} onChange={(event) => setRequestedLimit(Number(event.target.value))}>
-                {pageOptions.map((limit) => <option key={limit} value={limit}>{limit}</option>)}
+              <label
+                htmlFor="audit-limit"
+                className="mb-1 block text-sm font-medium"
+              >
+                {c.pageLimit}
+              </label>
+              <select
+                id="audit-limit"
+                className="h-11 min-w-24 rounded-xl border bg-background px-3"
+                value={pageLimit}
+                onChange={(event) =>
+                  setRequestedLimit(Number(event.target.value))
+                }
+              >
+                {pageOptions.map((limit) => (
+                  <option key={limit} value={limit}>
+                    {limit}
+                  </option>
+                ))}
               </select>
             </div>
           )}
           <button
             type="button"
-            disabled={!capability.data?.can_request || capability.isError || create.isPending || Boolean(hasActiveRequest)}
+            disabled={
+              !capability.data?.can_request ||
+              capability.isError ||
+              create.isPending ||
+              Boolean(hasActiveRequest)
+            }
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => create.mutate()}
           >
-            <ScanSearch className="size-4" /> {create.isPending ? c.starting : c.start}
+            <ScanSearch className="size-4" />{" "}
+            {create.isPending ? c.starting : c.start}
           </button>
         </div>
-        {capability.data?.can_request && <p className="mt-2 text-xs text-muted-foreground">{hasActiveRequest ? c.activeRequest : c.pageLimitHint}</p>}
-        {capability.isPending && <p role="status" className="mt-3 text-sm text-muted-foreground">{t("loading")}</p>}
+        {capability.data?.can_request && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {hasActiveRequest ? c.activeRequest : c.pageLimitHint}
+          </p>
+        )}
+        {capability.isPending && (
+          <p role="status" className="mt-3 text-sm text-muted-foreground">
+            {t("loading")}
+          </p>
+        )}
         {capability.isError ? (
-          <p role="alert" className="mt-3 text-sm text-destructive">{t("networkError")}</p>
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {t("networkError")}
+          </p>
         ) : disabledReason ? (
           <p className="mt-3 flex items-start gap-2 rounded-lg bg-muted/70 p-3 text-sm text-muted-foreground">
             <AlertCircle className="mt-0.5 size-4 shrink-0" /> {disabledReason}
           </p>
         ) : null}
-        {create.isError && <p role="alert" className="mt-3 text-sm text-destructive">{requestError(create.error)}</p>}
+        {create.isError && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {requestError(create.error)}
+          </p>
+        )}
       </section>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(240px,0.85fr)_minmax(0,2fr)]">
         <section className="overflow-hidden rounded-2xl border bg-card">
           <h2 className="border-b p-5 font-semibold">{c.history}</h2>
           {history.isPending ? (
-            <p role="status" className="p-5 text-sm text-muted-foreground">{t("loading")}</p>
+            <p role="status" className="p-5 text-sm text-muted-foreground">
+              {t("loading")}
+            </p>
           ) : history.isError ? (
             <div role="alert" className="p-5 text-sm">
               <p>{t("networkError")}</p>
-              <button type="button" className="mt-2 text-primary" onClick={() => history.refetch()}>{t("retry")}</button>
+              <button
+                type="button"
+                className="mt-2 text-primary"
+                onClick={() => history.refetch()}
+              >
+                {t("retry")}
+              </button>
             </div>
           ) : history.data.length === 0 ? (
             <p className="p-5 text-sm text-muted-foreground">{c.noAudits}</p>
@@ -234,22 +340,58 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
                     type="button"
                     aria-pressed={selected?.id === audit.id}
                     className={`flex w-full items-start gap-3 p-4 text-start transition hover:bg-muted/50 ${selected?.id === audit.id ? "bg-primary/5" : ""}`}
-                    onClick={() => { setSelectedId(audit.id); setConfirmCancel(null); cancel.reset() }}
+                    onClick={() => {
+                      setSelectedId(audit.id)
+                      setConfirmCancel(null)
+                      cancel.reset()
+                    }}
                   >
-                    {audit.status === "completed" ? <CheckCircle2 className="mt-1 size-5 shrink-0 text-primary" /> : <Clock3 className="mt-1 size-5 shrink-0 text-muted-foreground" />}
+                    {audit.status === "completed" ? (
+                      <CheckCircle2 className="mt-1 size-5 shrink-0 text-primary" />
+                    ) : (
+                      <Clock3 className="mt-1 size-5 shrink-0 text-muted-foreground" />
+                    )}
                     <span className="min-w-0">
-                      <span className="block font-medium">{auditStatus(audit, language)}</span>
-                      <span className="mt-1 block text-xs text-muted-foreground">{date.format(new Date(audit.created_at))}</span>
+                      <span className="block font-medium">
+                        {auditStatus(audit, language)}
+                      </span>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {date.format(new Date(audit.created_at))}
+                      </span>
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          {(historyPage > 0 || (history.data?.length ?? 0) >= HISTORY_LIMIT) && (
+          {(historyPage > 0 ||
+            (history.data?.length ?? 0) >= HISTORY_LIMIT) && (
             <div className="flex justify-between gap-3 border-t p-3 text-sm">
-              <button type="button" disabled={historyPage === 0 || history.isFetching} className="rounded-lg border px-3 py-2 disabled:opacity-40" onClick={() => { setHistoryPage((page) => page - 1); setSelectedId(null) }}>{c.previous}</button>
-              <button type="button" disabled={(history.data?.length ?? 0) < HISTORY_LIMIT || history.isFetching} className="rounded-lg border px-3 py-2 disabled:opacity-40" onClick={() => { setHistoryPage((page) => page + 1); setSelectedId(null) }}>{c.next}</button>
+              <button
+                type="button"
+                disabled={historyPage === 0 || history.isFetching}
+                className="rounded-lg border px-3 py-2 disabled:opacity-40"
+                onClick={() => {
+                  setHistoryPage((page) => page - 1)
+                  setSelectedId(null)
+                }}
+              >
+                {c.previous}
+              </button>
+              <button
+                type="button"
+                disabled={
+                  (history.data?.length ?? 0) < HISTORY_LIMIT ||
+                  history.isFetching
+                }
+                className="rounded-lg border px-3 py-2 disabled:opacity-40"
+                onClick={() => {
+                  setHistoryPage((page) => page + 1)
+                  setSelectedId(null)
+                }}
+              >
+                {c.next}
+              </button>
             </div>
           )}
         </section>
@@ -257,22 +399,47 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
           {selected && (
             <>
               {selected.status === "reserved" && capability.data?.is_owner && (
-                <button type="button" disabled={cancel.isPending} className="rounded-xl border border-destructive/30 px-4 py-2 text-sm font-medium text-destructive disabled:opacity-50" onClick={() => {
-                  if (confirmCancel === selected.id) cancel.mutate(selected.id)
-                  else setConfirmCancel(selected.id)
-                }}>
-                  {confirmCancel === selected.id ? c.confirmCancel : c.cancelAudit}
+                <button
+                  type="button"
+                  disabled={cancel.isPending}
+                  className="rounded-xl border border-destructive/30 px-4 py-2 text-sm font-medium text-destructive disabled:opacity-50"
+                  onClick={() => {
+                    if (confirmCancel === selected.id)
+                      cancel.mutate(selected.id)
+                    else setConfirmCancel(selected.id)
+                  }}
+                >
+                  {confirmCancel === selected.id
+                    ? c.confirmCancel
+                    : c.cancelAudit}
                 </button>
               )}
-              {cancel.isError && <p role="alert" className="text-sm text-destructive">{c.cancelFailed}</p>}
+              {cancel.isError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {c.cancelFailed}
+                </p>
+              )}
               {results.isPending ? (
-                <p role="status" className="rounded-2xl border bg-card p-6 text-muted-foreground">{t("loading")}</p>
+                <p
+                  role="status"
+                  className="rounded-2xl border bg-card p-6 text-muted-foreground"
+                >
+                  {t("loading")}
+                </p>
               ) : results.isError ? (
                 <div role="alert" className="rounded-2xl border bg-card p-5">
                   <p>{t("networkError")}</p>
-                  <button type="button" className="mt-2 text-sm text-primary" onClick={() => results.refetch()}>{t("retry")}</button>
+                  <button
+                    type="button"
+                    className="mt-2 text-sm text-primary"
+                    onClick={() => results.refetch()}
+                  >
+                    {t("retry")}
+                  </button>
                 </div>
-              ) : results.data ? <AuditReport report={results.data} /> : null}
+              ) : results.data ? (
+                <AuditReport report={results.data} />
+              ) : null}
             </>
           )}
         </div>

@@ -30,44 +30,74 @@ const audit = {
   execution_requested_at: "2026-12-20T10:00:00Z",
 }
 
-test("Shows a disabled audit action and honest empty state", async ({ page }) => {
-  await page.route("**/api/v1/stores", (route) => route.fulfill({ json: { data: [store], count: 1 } }))
-  await page.route("**/audit-capabilities", (route) => route.fulfill({ json: capability }))
-  await page.route(/\/audit-reservations\?/, (route) => route.fulfill({ json: [] }))
+test("Shows a disabled audit action and honest empty state", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/stores", (route) =>
+    route.fulfill({ json: { data: [store], count: 1 } }),
+  )
+  await page.route("**/audit-capabilities", (route) =>
+    route.fulfill({ json: capability }),
+  )
+  await page.route(/\/audit-reservations\?/, (route) =>
+    route.fulfill({ json: [] }),
+  )
   await page.goto("/audits")
   await expect(page.getByRole("heading", { name: "SEO Audits" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Start audit" })).toBeDisabled()
-  await expect(page.getByText("Automated auditing is not enabled yet. Saved reports are available.")).toBeVisible()
-  await expect(page.getByText("No audits recorded for this store yet.")).toBeVisible()
+  await expect(
+    page.getByText(
+      "Automated auditing is not enabled yet. Saved reports are available.",
+    ),
+  ).toBeVisible()
+  await expect(
+    page.getByText("No audits recorded for this store yet."),
+  ).toBeVisible()
 })
 
-test("Displays persisted findings with actionable evidence", async ({ page }) => {
-  await page.route("**/api/v1/stores", (route) => route.fulfill({ json: { data: [store], count: 1 } }))
-  await page.route("**/audit-capabilities", (route) => route.fulfill({ json: capability }))
-  await page.route(/\/audit-reservations\?/, (route) => route.fulfill({ json: [audit] }))
-  await page.route(`**/audit-reservations/${auditId}/results`, (route) => route.fulfill({
-    json: {
-      reservation_id: auditId,
-      status: "completed",
-      pages: [{
-        id: "page-1",
-        url: "https://shop.example.com/",
-        status_code: 200,
-        title: "Test shop homepage",
-        error_type: null,
-      }],
-      findings: [{
-        id: "finding-1",
-        url: "https://shop.example.com/",
-        code: "meta_description_missing",
-        severity: "warning",
-        evidence: "No description recorded",
-        created_at: audit.created_at,
-      }],
-    },
-  }))
+test("Displays persisted findings with actionable evidence", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/stores", (route) =>
+    route.fulfill({ json: { data: [store], count: 1 } }),
+  )
+  await page.route("**/audit-capabilities", (route) =>
+    route.fulfill({ json: capability }),
+  )
+  await page.route(/\/audit-reservations\?/, (route) =>
+    route.fulfill({ json: [audit] }),
+  )
+  await page.route(`**/audit-reservations/${auditId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: auditId,
+        status: "completed",
+        pages: [
+          {
+            id: "page-1",
+            url: "https://shop.example.com/",
+            status_code: 200,
+            title: "Test shop homepage",
+            error_type: null,
+          },
+        ],
+        findings: [
+          {
+            id: "finding-1",
+            url: "https://shop.example.com/",
+            code: "meta_description_missing",
+            severity: "warning",
+            evidence: "No description recorded",
+            created_at: audit.created_at,
+          },
+        ],
+      },
+    }),
+  )
   await page.goto("/audits")
-  await expect(page.getByRole("heading", { name: "What should I fix?" })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "What should I fix?" }),
+  ).toBeVisible()
   await expect(page.getByText("Missing meta description")).toBeVisible()
   await expect(page.getByText("Test shop homepage")).toBeVisible()
   await page.getByText("Show evidence").click()
@@ -75,29 +105,47 @@ test("Displays persisted findings with actionable evidence", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Start audit" })).toBeDisabled()
 })
 
-test("Explicitly submits an audit only when server capability allows it", async ({ page }) => {
+test("Explicitly submits an audit only when server capability allows it", async ({
+  page,
+}) => {
   let started = false
-  await page.route("**/api/v1/stores", (route) => route.fulfill({ json: { data: [store], count: 1 } }))
-  await page.route("**/audit-capabilities", (route) => route.fulfill({
-    json: { ...capability, dispatch_enabled: true, can_request: true },
-  }))
+  await page.route("**/api/v1/stores", (route) =>
+    route.fulfill({ json: { data: [store], count: 1 } }),
+  )
+  await page.route("**/audit-capabilities", (route) =>
+    route.fulfill({
+      json: { ...capability, dispatch_enabled: true, can_request: true },
+    }),
+  )
   const queued = { ...audit, status: "reserved" }
   await page.route(/\/audit-reservations(?:\?|$)/, async (route) => {
     if (route.request().method() === "POST") {
-      expect(route.request().postDataJSON()).toEqual({ store_id: storeId, page_limit: 20 })
+      expect(route.request().postDataJSON()).toEqual({
+        store_id: storeId,
+        page_limit: 20,
+      })
       started = true
       await route.fulfill({ status: 201, json: queued })
     } else {
       await route.fulfill({ json: started ? [queued] : [] })
     }
   })
-  await page.route(`**/audit-reservations/${auditId}/results`, (route) => route.fulfill({
-    json: { reservation_id: auditId, status: "reserved", pages: [], findings: [] },
-  }))
+  await page.route(`**/audit-reservations/${auditId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: auditId,
+        status: "reserved",
+        pages: [],
+        findings: [],
+      },
+    }),
+  )
   await page.goto("/audits")
   await expect(page.getByRole("button", { name: "Start audit" })).toBeEnabled()
   expect(started).toBe(false)
   await page.getByRole("button", { name: "Start audit" }).click()
   await expect(page.getByText("Awaiting execution")).toBeVisible()
-  await expect(page.getByText("No page results have been recorded yet.")).toBeVisible()
+  await expect(
+    page.getByText("No page results have been recorded yet."),
+  ).toBeVisible()
 })

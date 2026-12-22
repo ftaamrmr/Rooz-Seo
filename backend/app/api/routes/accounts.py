@@ -383,7 +383,9 @@ def list_audit_reservations(
         statement = statement.where(AuditReservation.store_id == store_id)
     return list(
         session.exec(
-            statement.order_by(col(AuditReservation.created_at).desc(), col(AuditReservation.id))
+            statement.order_by(
+                col(AuditReservation.created_at).desc(), col(AuditReservation.id)
+            )
             .offset(skip)
             .limit(limit)
         ).all()

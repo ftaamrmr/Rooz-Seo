@@ -79,7 +79,11 @@ function StoresPage() {
                 {store.domain}
               </p>
               <div className="mt-5 border-t pt-4">
-                <Link to="/audits" search={{ store: store.id }} className="text-sm font-medium text-primary hover:underline">
+                <Link
+                  to="/audits"
+                  search={{ store: store.id }}
+                  className="text-sm font-medium text-primary hover:underline"
+                >
                   {t("audits")}
                 </Link>
               </div>

@@ -157,7 +157,11 @@ function Dashboard() {
                         </p>
                       </div>
                     </div>
-                    <Link to="/audits" search={{ store: store.id }} className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+                    <Link
+                      to="/audits"
+                      search={{ store: store.id }}
+                      className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary"
+                    >
                       {t("audits")}
                     </Link>
                   </div>

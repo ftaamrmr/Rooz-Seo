@@ -89,6 +89,36 @@ export type ApplicationErrorPublic = {
 };
 
 /**
+ * AuditCapabilitiesPublic
+ */
+export type AuditCapabilitiesPublic = {
+    /**
+     * Dispatch Enabled
+     */
+    dispatch_enabled: boolean;
+    /**
+     * Can Request
+     */
+    can_request: boolean;
+    /**
+     * Domain Approved
+     */
+    domain_approved: boolean;
+    /**
+     * Is Owner
+     */
+    is_owner: boolean;
+    /**
+     * Max Pages
+     */
+    max_pages: number;
+    /**
+     * Monthly Audits
+     */
+    monthly_audits: number;
+};
+
+/**
  * AuditFindingPublic
  */
 export type AuditFindingPublic = {
@@ -252,6 +282,10 @@ export type AuditReservationPublic = {
      * Created At
      */
     created_at: string;
+    /**
+     * Execution Requested At
+     */
+    execution_requested_at: string | null;
 };
 
 /**
@@ -1481,6 +1515,40 @@ export type accountsListAccountAuditLogsResponses = {
 
 export type accountsListAccountAuditLogsResponse = accountsListAccountAuditLogsResponses[keyof accountsListAccountAuditLogsResponses];
 
+export type accountsGetAuditCapabilitiesData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+        /**
+         * Store Id
+         */
+        store_id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{account_id}/stores/{store_id}/audit-capabilities';
+};
+
+export type accountsGetAuditCapabilitiesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type accountsGetAuditCapabilitiesError = accountsGetAuditCapabilitiesErrors[keyof accountsGetAuditCapabilitiesErrors];
+
+export type accountsGetAuditCapabilitiesResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuditCapabilitiesPublic;
+};
+
+export type accountsGetAuditCapabilitiesResponse = accountsGetAuditCapabilitiesResponses[keyof accountsGetAuditCapabilitiesResponses];
+
 export type accountsListAuditReservationsData = {
     body?: never;
     path: {
@@ -1490,6 +1558,10 @@ export type accountsListAuditReservationsData = {
         account_id: string;
     };
     query?: {
+        /**
+         * Store Id
+         */
+        store_id?: string | null;
         /**
          * Skip
          */
