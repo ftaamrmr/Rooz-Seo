@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import type { AuditResultsPublic } from "@/client"
+import { AuditComparison } from "@/components/Audits/AuditComparison"
 import { AuditReport } from "@/components/Audits/AuditReport"
 import { ProductAuditPanel } from "@/components/Audits/ProductAuditPanel"
 import { useLanguage } from "@/components/LanguageProvider"
@@ -145,16 +146,37 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
       apiRequest<AuditReservation[]>(
         `${base}?store_id=${encodeURIComponent(store.id)}&skip=${historyPage * HISTORY_LIMIT}&limit=${HISTORY_LIMIT}`,
       ),
+    retry: false,
     refetchInterval: (query) =>
       query.state.data?.some(isActiveAudit) ? 5000 : false,
   })
-  const selected =
-    history.data?.find((audit) => audit.id === selectedId) ?? history.data?.[0]
+  const selected = history.isSuccess
+    ? (history.data.find((audit) => audit.id === selectedId) ?? history.data[0])
+    : undefined
+  // Only compare to an older completed audit for the same selected store.
+  // History is already scoped to this store and ordered newest first.
+  const previous =
+    selected?.status === "completed" && history.isSuccess
+      ? history.data
+          .slice(
+            history.data.findIndex((audit) => audit.id === selected.id) + 1,
+          )
+          .find(
+            (audit) =>
+              audit.status === "completed" &&
+              audit.store_id === store.id &&
+              audit.account_id === store.account_id &&
+              Date.parse(audit.created_at) < Date.parse(selected.created_at),
+          )
+      : undefined
   const results = useQuery({
     queryKey: ["audit-results", store.account_id, selected?.id],
     queryFn: () =>
       apiRequest<AuditResultsPublic>(`${base}/${selected?.id}/results`),
     enabled: Boolean(selected),
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: "always",
     refetchInterval: selected && isActiveAudit(selected) ? 5000 : false,
   })
   const maxPages = capability.data?.max_pages ?? 0
@@ -452,7 +474,19 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
                   </button>
                 </div>
               ) : results.data ? (
-                <AuditReport report={results.data} />
+                <>
+                  {previous &&
+                    results.data.status === "completed" &&
+                    results.data.reservation_id === selected.id && (
+                      <AuditComparison
+                        key={`${selected.id}:${previous.id}`}
+                        current={results.data}
+                        previous={previous}
+                        accountId={store.account_id}
+                      />
+                    )}
+                  <AuditReport key={selected.id} report={results.data} />
+                </>
               ) : null}
             </>
           )}

@@ -1,0 +1,333 @@
+import { readFile } from "node:fs/promises"
+import { expect, type Page, test } from "./fixtures"
+
+const accountId = "9be5dc21-4bb0-4843-8a47-1bf76a218a48"
+const storeId = "e0209739-91d5-43a0-93d5-52c2b759cebc"
+const auditId = "caee6c93-2755-4a24-9d02-cf5607227ab9"
+const oldId = "47851950-55e4-43a6-89de-118f338f7e1c"
+const date = "2026-12-22T09:00:00Z"
+const oldDate = "2026-12-20T09:00:00Z"
+const base = "https://shop.example.com"
+const audit = {
+  id: auditId,
+  account_id: accountId,
+  store_id: storeId,
+  page_limit: 20,
+  status: "completed",
+  created_at: date,
+}
+const old = { ...audit, id: oldId, created_at: oldDate }
+const store = {
+  id: storeId,
+  account_id: accountId,
+  name: "Test shop",
+  domain: "shop.example.com",
+  platform: "salla",
+  crawl_approved_at: oldDate,
+  created_at: oldDate,
+}
+
+async function mockAudit(page: Page, history: object[] = [audit]) {
+  await page.route("**/api/v1/stores", (route) =>
+    route.fulfill({ json: { data: [store], count: 1 } }),
+  )
+  await page.route("**/audit-capabilities", (route) =>
+    route.fulfill({
+      json: {
+        dispatch_enabled: false,
+        can_request: false,
+        domain_approved: true,
+        is_owner: true,
+        max_pages: 20,
+        monthly_audits: 3,
+      },
+    }),
+  )
+  await page.route(/\/audit-reservations\?/, (route) =>
+    route.fulfill({ json: history }),
+  )
+}
+
+function htmlPage(id: string, path: string, status = 200) {
+  return {
+    id,
+    url: `${base}${path}`,
+    status_code: status,
+    content_type: "text/html; charset=utf-8",
+    response_bytes: 256,
+    title: id,
+    error_type: status === 200 ? null : "fetch_failed",
+  }
+}
+function finding(
+  id: string,
+  path: string,
+  code: string,
+  severity = "warning",
+  evidence = "Recorded evidence",
+) {
+  return {
+    id,
+    url: `${base}${path}`,
+    code,
+    severity,
+    evidence,
+    created_at: date,
+  }
+}
+
+test("Compares only successful shared HTML pages and identifies observed differences", async ({
+  page,
+}) => {
+  await mockAudit(page, [audit, old])
+  await page.route(`**/audit-reservations/${auditId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: auditId,
+        status: "completed",
+        pages: [
+          htmlPage("new-shared", "/shared"),
+          htmlPage("new-only", "/new"),
+          htmlPage("failed", "/failed", 503),
+        ],
+        findings: [
+          finding("new-1", "/shared", "h1_missing"),
+          finding("new-2", "/shared", "canonical_missing"),
+          finding("new-3", "/new", "title_missing"),
+        ],
+      },
+    }),
+  )
+  await page.route(`**/audit-reservations/${oldId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: oldId,
+        status: "completed",
+        pages: [
+          htmlPage("old-shared", "/shared"),
+          htmlPage("old-only", "/old"),
+          htmlPage("old-success", "/failed"),
+        ],
+        findings: [
+          finding("old-1", "/shared", "meta_description_missing"),
+          finding("old-2", "/shared", "canonical_missing"),
+          finding("old-3", "/old", "title_missing"),
+          finding("old-4", "/failed", "title_missing"),
+        ],
+      },
+    }),
+  )
+  await page.goto("/audits")
+  const panel = page.getByRole("region", {
+    name: "What changed since the previous audit?",
+  })
+  await expect(panel.getByText("Shared pages: 1")).toBeVisible()
+  await expect(
+    panel
+      .getByText("Persistent findings", { exact: true })
+      .locator("..")
+      .getByText("1", { exact: true }),
+  ).toBeVisible()
+  await panel.getByText("View changed findings").click()
+  await expect(panel.getByText("Findings no longer observed (1)")).toBeVisible()
+  await expect(panel.getByText("Newly observed findings (1)")).toBeVisible()
+  await expect(panel.getByText("Missing meta description")).toBeVisible()
+  await expect(panel.getByText("Missing H1")).toBeVisible()
+  await expect(panel.getByText(`${base}/old`, { exact: true })).toHaveCount(0)
+  await expect(panel.getByText(`${base}/new`, { exact: true })).toHaveCount(0)
+  await expect(panel.getByText(`${base}/failed`, { exact: true })).toHaveCount(
+    0,
+  )
+})
+
+test("Comparison does not report improvement when previous data is denied", async ({
+  page,
+}) => {
+  await mockAudit(page, [audit, old])
+  await page.route(`**/audit-reservations/${auditId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: auditId,
+        status: "completed",
+        pages: [htmlPage("current", "/")],
+        findings: [],
+      },
+    }),
+  )
+  await page.route(`**/audit-reservations/${oldId}/results`, (route) =>
+    route.fulfill({ status: 403, json: { detail: "Forbidden" } }),
+  )
+  await page.goto("/audits")
+  const panel = page.getByRole("region", {
+    name: "What changed since the previous audit?",
+  })
+  await expect(panel.getByRole("alert")).toBeVisible()
+  await expect(
+    panel.getByText("Findings no longer observed", { exact: true }),
+  ).toHaveCount(0)
+})
+
+test("Priority filters and CSV use recorded evidence and protect spreadsheet cells", async ({
+  page,
+}) => {
+  await mockAudit(page)
+  await page.route(`**/audit-reservations/${auditId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: auditId,
+        status: "completed",
+        pages: [htmlPage("home", "/")],
+        findings: [
+          finding(
+            "priority",
+            "/",
+            "meta_description_missing",
+            "warning",
+            "=1+1",
+          ),
+          finding(
+            "other",
+            "/",
+            "canonical_missing",
+            "info",
+            'Evidence, with "quotes"',
+          ),
+        ],
+      },
+    }),
+  )
+  await page.goto("/audits")
+  await page.getByRole("button", { name: /Priority only/ }).click()
+  await expect(
+    page.getByText("Missing meta description", { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText("Missing canonical", { exact: true }),
+  ).toHaveCount(0)
+  await page.getByRole("button", { name: /Other reviews/ }).click()
+  await expect(
+    page.getByText("Missing canonical", { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText("Missing meta description", { exact: true }),
+  ).toHaveCount(0)
+  const downloadPromise = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download repair plan CSV" }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe("rooz-seo-repair-plan.csv")
+  const filename = await download.path()
+  expect(filename).toBeTruthy()
+  const csv = await readFile(filename!, "utf8")
+  expect(csv).toContain('"Completed audit"')
+  expect(csv).toContain('"Missing meta description"')
+  expect(csv).toContain('"Missing canonical"')
+  expect(csv).toContain('"\'=1+1"')
+  expect(csv).toContain('"Evidence, with ""quotes"""')
+  expect(csv).not.toContain('"=1+1"')
+})
+
+test("Product plan groups multiple findings and exports first-page scope", async ({
+  page,
+}) => {
+  await mockAudit(page, [])
+  await page.route(
+    `**/salla/demo/accounts/${accountId}/stores/${storeId}/products`,
+    (route) =>
+      route.fulfill({
+        json: {
+          last_attempt_at: date,
+          last_success_at: date,
+          evidence: {
+            scope: "first_page",
+            inspected_products: 2,
+            reported_total_products: 30,
+            incomplete_product_ids: ["567"],
+            product_names: [
+              { product_id: "555", name: "=1+1" },
+              { product_id: "567", name: "Incomplete product" },
+            ],
+            findings: [
+              {
+                product_id: "555",
+                code: "missing_description",
+                affected_count: 1,
+              },
+              {
+                product_id: "555",
+                code: "missing_image_alt",
+                affected_count: 3,
+              },
+            ],
+          },
+        },
+      }),
+  )
+  await page.goto("/audits")
+  const panel = page.getByRole("region", { name: "Salla product audit" })
+  await expect(
+    panel
+      .getByText("Products to review", { exact: true })
+      .locator("..")
+      .getByText("1", { exact: true }),
+  ).toBeVisible()
+  await expect(panel.getByText("=1+1", { exact: true })).toHaveCount(1)
+  await expect(
+    panel.getByText("Add a clear product description."),
+  ).toBeVisible()
+  await expect(
+    panel.getByText("Add descriptive alternative text to product images."),
+  ).toBeVisible()
+  const pending = page.waitForEvent("download")
+  await panel
+    .getByRole("button", { name: "Download product repair plan CSV" })
+    .click()
+  const download = await pending
+  const filename = await download.path()
+  const csv = await readFile(filename!, "utf8")
+  expect(csv).toContain('"First-page sample only"')
+  expect(csv).toContain('"\'=1+1"')
+  expect(csv).toContain('"567"')
+  expect(csv).toContain('"Incomplete data"')
+  expect(csv).not.toContain('"=1+1"')
+})
+
+test("Comparison does not infer a fix from an empty or non-overlapping page", async ({
+  page,
+}) => {
+  await mockAudit(page, [audit, old])
+  await page.route(`**/audit-reservations/${auditId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: auditId,
+        status: "completed",
+        pages: [
+          { ...htmlPage("empty", "/shared"), response_bytes: 0 },
+          htmlPage("new", "/new"),
+        ],
+        findings: [],
+      },
+    }),
+  )
+  await page.route(`**/audit-reservations/${oldId}/results`, (route) =>
+    route.fulfill({
+      json: {
+        reservation_id: oldId,
+        status: "completed",
+        pages: [htmlPage("old", "/shared")],
+        findings: [finding("old-finding", "/shared", "title_missing")],
+      },
+    }),
+  )
+  await page.goto("/audits")
+  const panel = page.getByRole("region", {
+    name: "What changed since the previous audit?",
+  })
+  await expect(
+    panel.getByText(
+      "No nonempty HTML pages with HTTP 200 overlap between these audits.",
+    ),
+  ).toBeVisible()
+  await expect(
+    panel.getByText("Findings no longer observed", { exact: true }),
+  ).toHaveCount(0)
+})

@@ -1,16 +1,69 @@
 import {
   AlertCircle,
   ClipboardCheck,
+  Download,
   FileSearch,
   ListChecks,
 } from "lucide-react"
+import { useState } from "react"
 import type { AuditResultsPublic } from "@/client"
 import { useLanguage } from "@/components/LanguageProvider"
-import { auditCopy, findingAdvice, groupFindings } from "@/lib/audit-report"
+import {
+  auditCopy,
+  findingAdvice,
+  findingDestination,
+  groupFindings,
+  sallaSeoGuide,
+} from "@/lib/audit-report"
+
+import { downloadCsv } from "@/lib/csv-export"
+
+const repairCopy = {
+  ar: {
+    all: "جميع الملاحظات",
+    priority: "ذات أولوية",
+    other: "مراجعات أخرى",
+    download: "تنزيل خطة الإصلاح CSV",
+    noMatches: "لا توجد ملاحظات ضمن هذا التصنيف.",
+    issue: "المشكلة",
+    action: "الإجراء المقترح",
+    where: "مكان التنفيذ",
+    guide: "دليل إعدادات SEO في سلة",
+    url: "رابط الصفحة",
+    evidence: "الدليل",
+    scope: "حالة الفحص",
+    reportId: "معرّف التقرير",
+    severity: "الأولوية",
+    completed: "فحص مكتمل",
+    partial: "فحص جزئي",
+  },
+  en: {
+    all: "All findings",
+    priority: "Priority only",
+    other: "Other reviews",
+    download: "Download repair plan CSV",
+    noMatches: "No findings in this category.",
+    issue: "Issue",
+    action: "Suggested action",
+    where: "Where to investigate",
+    guide: "Salla SEO settings guide",
+    url: "Page URL",
+    evidence: "Evidence",
+    scope: "Audit scope",
+    reportId: "Report ID",
+    severity: "Priority",
+    completed: "Completed audit",
+    partial: "Partial audit",
+  },
+} as const
+
+type RepairFilter = "all" | "priority" | "other"
 
 export function AuditReport({ report }: { report: AuditResultsPublic }) {
   const { language } = useLanguage()
   const c = auditCopy[language]
+  const plan = repairCopy[language]
+  const [filter, setFilter] = useState<RepairFilter>("all")
   const groups = groupFindings(report.findings)
   const priorityCount = report.findings.filter(
     (finding) =>
@@ -22,7 +75,53 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
       : severity === "warning"
         ? c.warning
         : c.info
+  const visibleGroups = groups.filter(
+    (group) =>
+      filter === "all" ||
+      (filter === "priority"
+        ? group.severity === "critical" || group.severity === "warning"
+        : group.severity !== "critical" && group.severity !== "warning"),
+  )
   const number = new Intl.NumberFormat(language)
+  const filters: { key: RepairFilter; label: string; count: number }[] = [
+    { key: "all", label: plan.all, count: report.findings.length },
+    { key: "priority", label: plan.priority, count: priorityCount },
+    {
+      key: "other",
+      label: plan.other,
+      count: report.findings.length - priorityCount,
+    },
+  ]
+  function exportPlan() {
+    const rows: (string | number)[][] = [
+      [
+        plan.scope,
+        plan.reportId,
+        plan.severity,
+        plan.issue,
+        plan.action,
+        plan.where,
+        plan.url,
+        plan.evidence,
+      ],
+    ]
+    for (const group of groups) {
+      const advice = findingAdvice(group.code, language)
+      for (const finding of group.findings) {
+        rows.push([
+          report.status === "completed" ? plan.completed : plan.partial,
+          report.reservation_id,
+          severityLabel(group.severity),
+          advice.title,
+          advice.action,
+          findingDestination(group.code, language),
+          finding.url,
+          finding.evidence,
+        ])
+      }
+    }
+    downloadCsv("rooz-seo-repair-plan.csv", rows)
+  }
   const stats = [
     { label: c.pages, value: report.pages.length, icon: FileSearch },
     { label: c.findings, value: report.findings.length, icon: ListChecks },
@@ -47,14 +146,18 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
         </div>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-2 min-[390px]:grid-cols-3 sm:gap-3">
             {stats.map((stat) => (
               <article
-                className="rounded-2xl border bg-card p-5"
+                className="min-w-0 rounded-2xl border bg-card p-3 shadow-sm sm:p-5"
                 key={stat.label}
               >
-                <stat.icon className="mb-3 size-5 text-primary" />
-                <p className="text-sm text-muted-foreground">{stat.label}</p>
+                <span className="mb-3 grid size-10 place-items-center rounded-xl bg-accent text-primary">
+                  <stat.icon className="size-5" />
+                </span>
+                <p className="text-xs text-muted-foreground sm:text-sm">
+                  {stat.label}
+                </p>
                 <p className="mt-2 text-3xl font-semibold tabular-nums">
                   {number.format(stat.value)}
                 </p>
@@ -63,25 +166,71 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
           </div>
           <section className="rounded-2xl border bg-card">
             <div className="border-b p-5">
-              <h3 className="text-lg font-semibold">{c.recommendations}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {c.recommendationHint}
-              </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-lg font-semibold">{c.recommendations}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    {c.recommendationHint}
+                  </p>
+                </div>
+                {groups.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={exportPlan}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border bg-accent px-3 text-sm font-medium text-accent-foreground"
+                  >
+                    <Download className="size-4 shrink-0" />
+                    {plan.download}
+                  </button>
+                )}
+              </div>
+              {groups.length > 0 && (
+                <a
+                  className="mt-3 inline-block text-xs font-medium text-primary underline underline-offset-4"
+                  href={sallaSeoGuide}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {plan.guide}
+                </a>
+              )}
+              {groups.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {filters.map(({ key, label, count }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={filter === key}
+                      onClick={() => setFilter(key)}
+                      className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-medium ${filter === key ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground hover:bg-muted"}`}
+                    >
+                      {label}{" "}
+                      <span className="tabular-nums">
+                        {number.format(count)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             {groups.length === 0 ? (
               <p className="p-5 text-sm text-muted-foreground">
                 {c.noFindings}
               </p>
+            ) : visibleGroups.length === 0 ? (
+              <p className="p-5 text-sm text-muted-foreground">
+                {plan.noMatches}
+              </p>
             ) : (
               <div className="divide-y">
-                {groups.map((group, index) => {
+                {visibleGroups.map((group) => {
                   const advice = findingAdvice(group.code, language)
                   return (
                     <article
                       key={`${group.severity}:${group.code}`}
-                      className="space-y-3 p-5"
+                      className={`space-y-3 p-5 ${group === groups[0] ? "bg-primary/5" : ""}`}
                     >
-                      {index === 0 && (
+                      {group === groups[0] && (
                         <p className="text-xs font-semibold text-primary">
                           {c.firstFix}
                         </p>
@@ -109,6 +258,12 @@ export function AuditReport({ report }: { report: AuditResultsPublic }) {
                       <p className="text-sm leading-relaxed text-muted-foreground">
                         {advice.action}
                       </p>
+                      <div className="rounded-lg bg-muted/60 p-3 text-sm">
+                        <p className="font-medium">{plan.where}</p>
+                        <p className="mt-1 leading-relaxed text-muted-foreground">
+                          {findingDestination(group.code, language)}
+                        </p>
+                      </div>
                       <details className="rounded-lg border bg-background/40">
                         <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-primary">
                           {c.details}

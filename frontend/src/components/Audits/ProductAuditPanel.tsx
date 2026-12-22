@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { PackageSearch } from "lucide-react"
+import { Download, PackageSearch } from "lucide-react"
 import { useLanguage } from "@/components/LanguageProvider"
 import { ApiRequestError, apiRequest, type StoreSummary } from "@/lib/api"
+import { sallaSeoGuide } from "@/lib/audit-report"
+import { downloadCsv } from "@/lib/csv-export"
 
 const copy = {
   ar: {
@@ -19,6 +21,31 @@ const copy = {
     stale: "لم تُحدّث النتيجة في المحاولة الأخيرة. هذه نتيجة الفحص السابق.",
     incomplete: "منتجات ببيانات غير مكتملة:",
     fixes: "ما الذي يجب إصلاحه؟",
+    download: "تنزيل خطة المنتجات CSV",
+    guide: "دليل تعديل حقول SEO في سلة",
+    how: "افتح المنتج في لوحة سلة وعدّل الحقول المذكورة، ثم أعد الفحص للتحقق.",
+    affected: "منتجات تحتاج مراجعة",
+    findingCount: "ملاحظات مسجلة",
+    name: "اسم المنتج",
+    issue: "نوع الملاحظة",
+    action: "الإجراء المقترح",
+    scope: "نطاق الفحص",
+    sampleScope: "عينة الصفحة الأولى فقط",
+    recordedAt: "وقت آخر فحص ناجح",
+    sampleCount: "عدد المنتجات المفحوصة",
+    reportedCount: "إجمالي المنتجات المبلّغ عنه",
+    dataQuality: "جودة البيانات",
+    incompleteRecord: "بيانات غير مكتملة",
+    incompleteAction: "راجع بيانات المنتج في سلة قبل إجراء أي تعديل.",
+    incompleteIds: "عرض معرّفات المنتجات غير المكتملة",
+    notFlagged: "لم يُعلَّم السجل كغير مكتمل",
+    issueNames: {
+      missing_description: "الوصف مفقود",
+      missing_seo_title: "عنوان SEO مفقود",
+      missing_seo_description: "وصف SEO مفقود",
+      missing_image_alt: "نص بديل مفقود",
+      duplicate_seo_title_on_page: "عنوان SEO متكرر في العينة",
+    },
     noFindings: "لم يُكتشف خلل من الفحوص المتاحة في هذه العينة.",
     product: "معرّف المنتج",
     count: "العدد",
@@ -50,6 +77,31 @@ const copy = {
       "The latest attempt did not update the report. Showing the previous result.",
     incomplete: "Incomplete product records:",
     fixes: "What should I fix?",
+    download: "Download product repair plan CSV",
+    guide: "Salla SEO settings guide",
+    how: "Open the product in Salla, edit the indicated fields, then inspect again to verify.",
+    affected: "Products to review",
+    findingCount: "Recorded findings",
+    name: "Product name",
+    issue: "Finding type",
+    action: "Suggested action",
+    scope: "Audit scope",
+    sampleScope: "First-page sample only",
+    recordedAt: "Last successful audit time",
+    sampleCount: "Inspected products",
+    reportedCount: "Reported total products",
+    dataQuality: "Data quality",
+    incompleteRecord: "Incomplete data",
+    incompleteAction: "Review the product data in Salla before making changes.",
+    incompleteIds: "View incomplete product IDs",
+    notFlagged: "Not flagged as incomplete",
+    issueNames: {
+      missing_description: "Missing description",
+      missing_seo_title: "Missing SEO title",
+      missing_seo_description: "Missing SEO description",
+      missing_image_alt: "Missing image alt text",
+      duplicate_seo_title_on_page: "Duplicate SEO title in sample",
+    },
     noFindings: "The available checks found no issues in this sample.",
     product: "Product ID",
     count: "Count",
@@ -122,6 +174,71 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
   const names = new Map(
     evidence?.product_names.map((p) => [p.product_id, p.name]),
   )
+  const byProduct = new Map<
+    string,
+    NonNullable<ProductSnapshot["evidence"]>["findings"]
+  >()
+  for (const finding of evidence?.findings ?? []) {
+    const existing = byProduct.get(finding.product_id)
+    if (existing) existing.push(finding)
+    else byProduct.set(finding.product_id, [finding])
+  }
+  const productGroups = [...byProduct.entries()].sort(
+    (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
+  )
+  const incomplete = new Set(evidence?.incomplete_product_ids ?? [])
+  const number = new Intl.NumberFormat(language)
+
+  function exportProductPlan() {
+    if (!evidence) return
+    const rows: (string | number)[][] = [
+      [
+        c.scope,
+        c.recordedAt,
+        c.sampleCount,
+        c.reportedCount,
+        c.product,
+        c.name,
+        c.issue,
+        c.action,
+        c.count,
+        c.dataQuality,
+      ],
+    ]
+    for (const [productId, findings] of productGroups) {
+      for (const finding of findings) {
+        rows.push([
+          c.sampleScope,
+          data.last_success_at ?? "",
+          evidence.inspected_products,
+          evidence.reported_total_products,
+          productId,
+          names.get(productId) ?? "",
+          c.issueNames[finding.code] ?? finding.code,
+          c.codes[finding.code] ?? c.incompleteRecord,
+          finding.affected_count,
+          incomplete.has(productId) ? c.incompleteRecord : c.notFlagged,
+        ])
+      }
+    }
+    for (const productId of incomplete) {
+      if (!byProduct.has(productId))
+        rows.push([
+          c.sampleScope,
+          data.last_success_at ?? "",
+          evidence.inspected_products,
+          evidence.reported_total_products,
+          productId,
+          names.get(productId) ?? "",
+          c.incompleteRecord,
+          c.incompleteAction,
+          "",
+          c.incompleteRecord,
+        ])
+    }
+    downloadCsv("rooz-seo-product-repair-plan.csv", rows)
+  }
+
   const date = new Intl.DateTimeFormat(language, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -189,32 +306,108 @@ export function ProductAuditPanel({ store }: { store: StoreSummary }) {
             )}
           </div>
           {evidence.incomplete_product_ids.length > 0 && (
-            <p className="rounded-lg bg-muted p-3 text-sm">
-              {c.incomplete} {evidence.incomplete_product_ids.length}
-            </p>
+            <div className="rounded-lg bg-muted p-3 text-sm">
+              <p>
+                {c.incomplete} {evidence.incomplete_product_ids.length}
+              </p>
+              <details className="mt-2">
+                <summary className="cursor-pointer text-xs font-medium text-primary">
+                  {c.incompleteIds}
+                </summary>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {c.incompleteAction}
+                </p>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {[...incomplete].map((productId) => (
+                    <li
+                      key={productId}
+                      className="rounded-md border bg-card px-2 py-1 text-xs break-all"
+                      dir="ltr"
+                    >
+                      {productId}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </div>
           )}
-          <h3 className="font-semibold">{c.fixes}</h3>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-accent p-3">
+              <p className="text-xs text-accent-foreground">{c.affected}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">
+                {number.format(productGroups.length)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-muted p-3">
+              <p className="text-xs text-muted-foreground">{c.findingCount}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">
+                {number.format(evidence.findings.length)}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">{c.fixes}</h3>
+            {(productGroups.length > 0 || incomplete.size > 0) && (
+              <button
+                type="button"
+                onClick={exportProductPlan}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border bg-accent px-3 text-sm font-medium text-accent-foreground"
+              >
+                <Download className="size-4 shrink-0" />
+                {c.download}
+              </button>
+            )}
+          </div>
+          {(productGroups.length > 0 || incomplete.size > 0) && (
+            <div className="rounded-lg border bg-background/50 p-3 text-sm text-muted-foreground">
+              <p>{c.how}</p>
+              <a
+                className="mt-1 inline-block text-xs font-medium text-primary underline underline-offset-4"
+                href={sallaSeoGuide}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {c.guide}
+              </a>
+            </div>
+          )}
           {evidence.findings.length === 0 ? (
             <p className="text-sm text-muted-foreground">{c.noFindings}</p>
           ) : (
             <ul className="divide-y rounded-xl border">
-              {evidence.findings.map((finding) => (
-                <li
-                  key={`${finding.product_id}:${finding.code}`}
-                  className="space-y-1 p-3 text-sm"
-                >
-                  <p className="break-words font-medium">
-                    {names.get(finding.product_id) ??
-                      `${c.product} ${finding.product_id}`}
-                  </p>
-                  <p className="text-muted-foreground">
-                    {c.codes[finding.code]}
-                  </p>
-                  {finding.affected_count > 1 && (
-                    <p className="text-xs text-muted-foreground">
-                      {c.count}: {finding.affected_count}
+              {productGroups.map(([productId, findings]) => (
+                <li key={productId} className="space-y-2 p-4 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="min-w-0 break-words font-semibold">
+                      {names.get(productId) ?? `${c.product} ${productId}`}
                     </p>
-                  )}
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+                      {number.format(findings.length)} · {c.findingCount}
+                    </span>
+                  </div>
+                  <ul className="space-y-2">
+                    {findings.map((finding) => (
+                      <li
+                        key={finding.code}
+                        className="flex items-start gap-2 rounded-lg bg-muted/60 p-3"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="mt-1.5 size-2 shrink-0 rounded-full bg-primary"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-muted-foreground">
+                            {c.codes[finding.code] ?? c.incompleteRecord}
+                          </p>
+                          {finding.affected_count > 1 && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {c.count}: {finding.affected_count}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ul>

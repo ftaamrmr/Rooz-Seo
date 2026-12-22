@@ -359,3 +359,55 @@ export function groupFindings(findings: AuditFindingPublic[]) {
       a.code.localeCompare(b.code),
   )
 }
+
+// Guidance describes where to investigate, not an automatic edit or a confirmed root cause.
+const destinations = {
+  ar: {
+    seo: "إعدادات تحسين محركات البحث للصفحة المعنية في سلة (المنتج أو التصنيف أو الصفحة).",
+    content: "محتوى الصفحة أو القالب، بحسب موضع العنوان الرئيسي.",
+    links: "روابط المتجر؛ تواصل مع دعم سلة إذا استمر تعذر الوصول.",
+    technical:
+      "مراجعة فنية مع دعم سلة أو مطوّر القالب قبل تغيير إعدادات الفهرسة.",
+    review: "راجع الدليل مع المسؤول عن محتوى المتجر أو الدعم الفني.",
+  },
+  en: {
+    seo: "SEO settings for the affected page in Salla (product, category or page).",
+    content:
+      "Page content or theme, depending on where the main heading is rendered.",
+    links: "Store links; contact Salla support if the access problem persists.",
+    technical:
+      "Technical review with Salla support or your theme developer before changing indexing settings.",
+    review:
+      "Review the evidence with the store content manager or technical support.",
+  },
+} as const
+
+export function findingDestination(code: string, language: Language) {
+  const d = destinations[language]
+  if (
+    [
+      "title_missing",
+      "title_short",
+      "title_long",
+      "meta_description_missing",
+      "meta_description_length",
+    ].includes(code)
+  )
+    return d.seo
+  if (["h1_missing", "h1_multiple"].includes(code)) return d.content
+  if (["page_fetch_failed", "http_error"].includes(code)) return d.links
+  if (
+    [
+      "canonical_missing",
+      "canonical_out_of_scope",
+      "canonical_mismatch",
+      "robots_noindex",
+    ].includes(code)
+  )
+    return d.technical
+  return d.review
+}
+
+// Official Salla help article for the platform's built-in SEO editing tools.
+export const sallaSeoGuide =
+  "https://help.salla.sa/article/%D8%AA%D8%AD%D8%B3%D9%8A%D9%86-%D8%B8%D9%87%D9%88%D8%B1-%D9%85%D8%AA%D8%AC%D8%B1%D9%83-%D8%B9%D9%84%D9%89-%D9%85%D8%AD%D8%B1%D9%83%D8%A7%D8%AA-%D8%A7%D9%84%D8%A8%D8%AD%D8%AB-seo/oi134aj2ud6ts12ysumrm5za"
