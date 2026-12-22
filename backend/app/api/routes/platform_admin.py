@@ -215,7 +215,9 @@ def assign_account_plan(
         select(func.count()).select_from(Store).where(Store.account_id == account_id)
     ).one()
     if stores > plan.max_stores:
-        raise HTTPException(status_code=409, detail="Account exceeds target store limit")
+        raise HTTPException(
+            status_code=409, detail="Account exceeds target store limit"
+        )
     active = session.exec(
         select(func.count())
         .select_from(AuditReservation)

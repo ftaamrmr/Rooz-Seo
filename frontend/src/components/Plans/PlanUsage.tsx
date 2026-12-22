@@ -53,27 +53,47 @@ export function PlanUsage({ accountId }: { accountId: string }) {
       {query.isError ? (
         <div role="alert" className="mt-2 text-sm text-muted-foreground">
           {c.unavailable}{" "}
-          <button type="button" className="text-primary underline" onClick={() => void query.refetch()}>{t("retry")}</button>
+          <button
+            type="button"
+            className="text-primary underline"
+            onClick={() => void query.refetch()}
+          >
+            {t("retry")}
+          </button>
         </div>
       ) : !usage ? (
-        <p role="status" className="mt-2 text-sm text-muted-foreground">{t("loading")}</p>
+        <p role="status" className="mt-2 text-sm text-muted-foreground">
+          {t("loading")}
+        </p>
       ) : (
         <>
           <p className="mt-2 font-semibold text-primary">{usage.plan_name}</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             {[
-              [c.stores, `${number.format(usage.stores_used)} / ${number.format(usage.stores_limit)}`],
-              [c.audits, `${number.format(usage.audits_used)} / ${number.format(usage.audits_limit)}`],
+              [
+                c.stores,
+                `${number.format(usage.stores_used)} / ${number.format(usage.stores_limit)}`,
+              ],
+              [
+                c.audits,
+                `${number.format(usage.audits_used)} / ${number.format(usage.audits_limit)}`,
+              ],
               [c.remaining, number.format(usage.audits_remaining)],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl bg-muted/50 p-3">
                 <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-1 text-xl font-semibold" dir="ltr">{value}</p>
+                <p className="mt-1 text-xl font-semibold" dir="ltr">
+                  {value}
+                </p>
               </div>
             ))}
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            {c.reset}: {new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(usage.period_end))}
+            {c.reset}:{" "}
+            {new Intl.DateTimeFormat(language, {
+              dateStyle: "medium",
+              timeZone: "UTC",
+            }).format(new Date(usage.period_end))}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">{c.note}</p>
         </>

@@ -36,13 +36,22 @@ def test_manual_plan_assignment_and_usage(
     admin = superuser_token_headers
     user = create_random_user(db)
     password = random_lower_string()
-    user = crud.update_user(session=db, db_user=user, user_in=UserUpdate(password=password))
-    owner = user_authentication_headers(client=client, email=user.email, password=password)
+    user = crud.update_user(
+        session=db, db_user=user, user_in=UserUpdate(password=password)
+    )
+    owner = user_authentication_headers(
+        client=client, email=user.email, password=password
+    )
     account = Account(name="Entitlement pilot")
     db.add(account)
     db.flush()
     db.add(AccountMembership(account_id=account.id, user_id=user.id, role="owner"))
-    store = Store(account_id=account.id, name="Pilot", domain=f"{uuid.uuid4().hex}.example", platform="salla")
+    store = Store(
+        account_id=account.id,
+        name="Pilot",
+        domain=f"{uuid.uuid4().hex}.example",
+        platform="salla",
+    )
     db.add(store)
     db.commit()
     account_id = account.id
@@ -63,7 +72,12 @@ def test_manual_plan_assignment_and_usage(
     assert client.post(plan_url, headers=owner, json=plan).status_code == 403
     assert client.get(usage_url, headers=normal_user_token_headers).status_code == 404
     assert client.put(assign_url, headers=owner, json=assign).status_code == 403
-    assert client.post(plan_url, headers=admin, json={**plan, "monthly_audits": True}).status_code == 422
+    assert (
+        client.post(
+            plan_url, headers=admin, json={**plan, "monthly_audits": True}
+        ).status_code
+        == 422
+    )
     assert client.post(plan_url, headers=admin, json=plan).status_code == 201
     assert client.post(plan_url, headers=admin, json=plan).status_code == 409
     initial = client.get(usage_url, headers=owner)
@@ -71,9 +85,19 @@ def test_manual_plan_assignment_and_usage(
     assert initial.json()["plan_id"] == "free"
 
     start, _ = audit_month_bounds(get_datetime_utc())
-    prior = AuditReservation(account_id=account_id, store_id=store_id, status="failed", page_limit=1, created_at=start - timedelta(seconds=1))
-    current = AuditReservation(account_id=account_id, store_id=store_id, status="cancelled", page_limit=1)
-    active = AuditReservation(account_id=account_id, store_id=store_id, status="reserved", page_limit=1)
+    prior = AuditReservation(
+        account_id=account_id,
+        store_id=store_id,
+        status="failed",
+        page_limit=1,
+        created_at=start - timedelta(seconds=1),
+    )
+    current = AuditReservation(
+        account_id=account_id, store_id=store_id, status="cancelled", page_limit=1
+    )
+    active = AuditReservation(
+        account_id=account_id, store_id=store_id, status="reserved", page_limit=1
+    )
     db.add_all([prior, current, active])
     db.commit()
     assert client.put(assign_url, headers=admin, json=assign).status_code == 409
@@ -92,7 +116,12 @@ def test_manual_plan_assignment_and_usage(
     assert usage["audits_used"] == 2
     assert usage["audits_remaining"] == 1
     assert usage["active_audits"] == 0
-    logs = db.exec(select(AuditLog).where(AuditLog.account_id == account_id, AuditLog.action == "account.plan_assigned")).all()
+    logs = db.exec(
+        select(AuditLog).where(
+            AuditLog.account_id == account_id,
+            AuditLog.action == "account.plan_assigned",
+        )
+    ).all()
     assert len(logs) == 1
     assert logs[0].resource_id == plan_id
 
@@ -101,7 +130,18 @@ def test_manual_plan_assignment_and_usage(
     response = client.post(
         f"{base}/accounts/{account_id}/stores",
         headers=owner,
-        json={"name": "Second", "domain": f"{uuid.uuid4().hex}.example", "platform": "salla"},
+        json={
+            "name": "Second",
+            "domain": f"{uuid.uuid4().hex}.example",
+            "platform": "salla",
+        },
     )
     assert response.status_code == 201
-    assert client.put(assign_url, headers=admin, json={"plan_id": "free", "expected_plan_id": plan_id}).status_code == 409
+    assert (
+        client.put(
+            assign_url,
+            headers=admin,
+            json={"plan_id": "free", "expected_plan_id": plan_id},
+        ).status_code
+        == 409
+    )

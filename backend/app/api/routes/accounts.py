@@ -33,7 +33,11 @@ from app.models import (
     User,
     get_datetime_utc,
 )
-from app.services.audit_admission import audit_month_bounds, audit_page_cap, reserve_audit
+from app.services.audit_admission import (
+    audit_month_bounds,
+    audit_page_cap,
+    reserve_audit,
+)
 
 router = APIRouter(tags=["accounts"])
 
@@ -121,14 +125,18 @@ def read_plan_usage(
         select(func.count()).select_from(Store).where(Store.account_id == account_id)
     ).one()
     audits = session.exec(
-        select(func.count()).select_from(AuditReservation).where(
+        select(func.count())
+        .select_from(AuditReservation)
+        .where(
             AuditReservation.account_id == account_id,
             AuditReservation.created_at >= start,
             AuditReservation.created_at < end,
         )
     ).one()
     active = session.exec(
-        select(func.count()).select_from(AuditReservation).where(
+        select(func.count())
+        .select_from(AuditReservation)
+        .where(
             AuditReservation.account_id == account_id,
             col(AuditReservation.status).in_(("reserved", "running")),
         )
@@ -142,7 +150,9 @@ def read_plan_usage(
         audits_limit=plan.monthly_audits,
         audits_remaining=max(0, plan.monthly_audits - audits),
         active_audits=active,
-        concurrent_limit=min(plan.max_concurrent_audits, settings.AUDIT_MAX_CONCURRENT_PER_ACCOUNT),
+        concurrent_limit=min(
+            plan.max_concurrent_audits, settings.AUDIT_MAX_CONCURRENT_PER_ACCOUNT
+        ),
         max_audit_pages=audit_page_cap(plan),
         period_end=end,
     )

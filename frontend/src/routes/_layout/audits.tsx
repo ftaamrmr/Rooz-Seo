@@ -208,7 +208,9 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
     onSuccess: async (audit) => {
       setHistoryPage(0)
       setSelectedId(audit.id)
-      void queryClient.invalidateQueries({ queryKey: ["plan-usage", store.account_id] })
+      void queryClient.invalidateQueries({
+        queryKey: ["plan-usage", store.account_id],
+      })
       await queryClient.invalidateQueries({ queryKey: historyKey })
     },
     onError: () => {
@@ -222,7 +224,9 @@ function AuditWorkspace({ store }: { store: StoreSummary }) {
     retry: false,
     onSettled: async () => {
       setConfirmCancel(null)
-      void queryClient.invalidateQueries({ queryKey: ["plan-usage", store.account_id] })
+      void queryClient.invalidateQueries({
+        queryKey: ["plan-usage", store.account_id],
+      })
       await queryClient.invalidateQueries({ queryKey: historyKey })
       await queryClient.invalidateQueries({
         queryKey: ["audit-results", store.account_id],
