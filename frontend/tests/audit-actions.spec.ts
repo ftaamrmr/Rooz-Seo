@@ -602,7 +602,9 @@ test("Search opportunities use a local confirmed Queries CSV and clear when remo
     route.fulfill({ status: 404, json: { detail: "Not found" } }),
   )
   await page.goto("/audits")
-  const panel = page.getByRole("region", { name: "Google search opportunities" })
+  const panel = page.getByRole("region", {
+    name: "Google search opportunities",
+  })
   await expect(panel).toBeVisible()
   const input = panel.getByLabel("Choose Queries CSV")
   await expect(input).toBeDisabled()
@@ -619,7 +621,9 @@ test("Search opportunities use a local confirmed Queries CSV and clear when remo
   await panel.getByLabel("Opportunity type").selectOption("snippet")
   await expect(panel.getByText("oud oil", { exact: true })).toHaveCount(0)
   const downloadPromise = page.waitForEvent("download")
-  await panel.getByRole("button", { name: "Download search opportunities" }).click()
+  await panel
+    .getByRole("button", { name: "Download search opportunities" })
+    .click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe("rooz-seo-search-opportunities.csv")
   const filename = await download.path()
@@ -641,19 +645,25 @@ test("Search opportunities reject wrong CSV and clear old data on failed replace
     route.fulfill({ status: 404, json: { detail: "Not found" } }),
   )
   await page.goto("/audits")
-  const panel = page.getByRole("region", { name: "Google search opportunities" })
+  const panel = page.getByRole("region", {
+    name: "Google search opportunities",
+  })
   await panel.getByRole("checkbox").check()
   const input = panel.getByLabel("Choose Queries CSV")
   await input.setInputFiles({
     name: "Queries.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from("Top queries,Clicks,Impressions,CTR,Position\noud,1,100,1%,6"),
+    buffer: Buffer.from(
+      "Top queries,Clicks,Impressions,CTR,Position\noud,1,100,1%,6",
+    ),
   })
   await expect(panel.getByText("Imported report analyzed")).toBeVisible()
   await input.setInputFiles({
     name: "Pages.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from("Top pages,Clicks,Impressions,CTR,Position\n/oud,1,100,1%,6"),
+    buffer: Buffer.from(
+      "Top pages,Clicks,Impressions,CTR,Position\n/oud,1,100,1%,6",
+    ),
   })
   await expect(panel.getByRole("alert")).toBeVisible()
   await expect(panel.getByText("Imported report analyzed")).toHaveCount(0)

@@ -15,13 +15,16 @@ import {
 const copy = {
   ar: {
     heading: "فرص الظهور في Google",
-    intro: "اكتشف عبارات البحث التي تستحق تحسينًا، استنادًا إلى تقرير متجرك الفعلي.",
+    intro:
+      "اكتشف عبارات البحث التي تستحق تحسينًا، استنادًا إلى تقرير متجرك الفعلي.",
     privacy: "يُحلَّل الملف على جهازك فقط؛ لا يُرفع إلى خوادم Rooz SEO ولا يُحفظ.",
     guide: "طريقة تنزيل التقرير",
-    steps: "في Google Search Console: اختر موقع متجرك، الأداء ← نتائج البحث ← تصدير CSV. فك ضغط الملف واختر ملف طلبات البحث (Queries.csv) فقط.",
+    steps:
+      "في Google Search Console: اختر موقع متجرك، الأداء ← نتائج البحث ← تصدير CSV. فك ضغط الملف واختر ملف طلبات البحث (Queries.csv) فقط.",
     console: "فتح Google Search Console",
     instructions: "تعليمات Google الرسمية",
-    confirm: "أؤكد أن هذا التقرير يخص المتجر المحدد. لا يتحقق Rooz SEO من مصدر الملف.",
+    confirm:
+      "أؤكد أن هذا التقرير يخص المتجر المحدد. لا يتحقق Rooz SEO من مصدر الملف.",
     choose: "اختر ملف طلبات البحث CSV",
     bounds: "UTF-8، حتى 1 ميجابايت و1000 صف. العربية والإنجليزية.",
     loading: "جارٍ قراءة التقرير...",
@@ -43,36 +46,47 @@ const copy = {
     from: "من",
     more: "عرض المزيد",
     download: "تنزيل خطة فرص البحث",
-    localNote: "الأرقام تخص صفوف الملف فقط، وليست إجمالي المتجر. فترة التقرير والفلاتر حسب اختيارك في Google؛ لا يتحقق منها التطبيق.",
+    localNote:
+      "الأرقام تخص صفوف الملف فقط، وليست إجمالي المتجر. فترة التقرير والفلاتر حسب اختيارك في Google؛ لا يتحقق منها التطبيق.",
     methodology: "قواعد تحديد الفرص",
-    rules: "20 ظهورًا على الأقل؛ موضع 1–10 ونسبة نقر أقل من 2% لمراجعة المقتطف، موضع 4–20 لتحسين صفحة موجودة، وأكثر من 20 لدراسة المحتوى. تُرتّب الفرص حسب مرات الظهور. هذه معايير إرشادية وليست معيار Google أو ضمانًا للترتيب.",
+    rules:
+      "20 ظهورًا على الأقل؛ موضع 1–10 ونسبة نقر أقل من 2% لمراجعة المقتطف، موضع 4–20 لتحسين صفحة موجودة، وأكثر من 20 لدراسة المحتوى. تُرتّب الفرص حسب مرات الظهور. هذه معايير إرشادية وليست معيار Google أو ضمانًا للترتيب.",
     kinds: {
       snippet: "تحسين المقتطف",
       near_top: "فرصة تحسين الترتيب",
       content: "فرصة محتوى",
     },
     actions: {
-      snippet: "راجع الصفحة التي ظهرت لهذه العبارة في Search Console وحسّن العنوان والوصف ليتوافقا مع قصد البحث.",
-      near_top: "حدّد الصفحة المناسبة لهذه العبارة، وحسّن محتواها وروابطها الداخلية.",
-      content: "تحقق من صلة العبارة بمنتجاتك، ثم حسّن صفحة موجودة أو اكتب محتوى مفيدًا إذا كانت ذات صلة.",
+      snippet:
+        "راجع الصفحة التي ظهرت لهذه العبارة في Search Console وحسّن العنوان والوصف ليتوافقا مع قصد البحث.",
+      near_top:
+        "حدّد الصفحة المناسبة لهذه العبارة، وحسّن محتواها وروابطها الداخلية.",
+      content:
+        "تحقق من صلة العبارة بمنتجاتك، ثم حسّن صفحة موجودة أو اكتب محتوى مفيدًا إذا كانت ذات صلة.",
     },
     errors: {
       size: "الملف فارغ أو يتجاوز الحد المسموح.",
-      format: "بعض قيم التقرير غير صالحة أو لا تتوافق مع الأعمدة. أعد التصدير بصيغة CSV.",
-      headers: "اختر ملف طلبات البحث، وليس الصفحات أو الرسم البياني أو ملف ZIP.",
+      format:
+        "بعض قيم التقرير غير صالحة أو لا تتوافق مع الأعمدة. أعد التصدير بصيغة CSV.",
+      headers:
+        "اختر ملف طلبات البحث، وليس الصفحات أو الرسم البياني أو ملف ZIP.",
       rows: "يجب أن يحتوي التقرير على 1–1000 عبارة بحث.",
-      duplicate: "يحتوي التقرير على عبارات مكررة؛ صدّر جدول طلبات البحث الأصلي دون دمج ملفات.",
+      duplicate:
+        "يحتوي التقرير على عبارات مكررة؛ صدّر جدول طلبات البحث الأصلي دون دمج ملفات.",
     },
   },
   en: {
     heading: "Google search opportunities",
     intro: "Find search queries worth improving using your real store report.",
-    privacy: "The file is analyzed on your device only; it is not uploaded or stored by Rooz SEO.",
+    privacy:
+      "The file is analyzed on your device only; it is not uploaded or stored by Rooz SEO.",
     guide: "How to download the report",
-    steps: "In Google Search Console, select your store property, open Performance → Search results → Export CSV. Extract the archive and select only Queries.csv.",
+    steps:
+      "In Google Search Console, select your store property, open Performance → Search results → Export CSV. Extract the archive and select only Queries.csv.",
     console: "Open Google Search Console",
     instructions: "Official Google instructions",
-    confirm: "I confirm this report belongs to the selected store. Rooz SEO cannot verify the file source.",
+    confirm:
+      "I confirm this report belongs to the selected store. Rooz SEO cannot verify the file source.",
     choose: "Choose Queries CSV",
     bounds: "UTF-8, up to 1 MB and 1,000 rows. Arabic and English.",
     loading: "Reading report...",
@@ -94,25 +108,33 @@ const copy = {
     from: "of",
     more: "Show more",
     download: "Download search opportunities",
-    localNote: "Metrics cover imported rows only, not the store total. The date range and filters are those selected in Google; the app cannot verify them.",
+    localNote:
+      "Metrics cover imported rows only, not the store total. The date range and filters are those selected in Google; the app cannot verify them.",
     methodology: "How opportunities are selected",
-    rules: "At least 20 impressions; position 1–10 with CTR below 2% for snippet review, position 4–20 for improving an existing page, and above 20 for content research. Opportunities are ordered by impressions. These are heuristics, not Google benchmarks or ranking guarantees.",
+    rules:
+      "At least 20 impressions; position 1–10 with CTR below 2% for snippet review, position 4–20 for improving an existing page, and above 20 for content research. Opportunities are ordered by impressions. These are heuristics, not Google benchmarks or ranking guarantees.",
     kinds: {
       snippet: "Improve snippet",
       near_top: "Ranking opportunity",
       content: "Content opportunity",
     },
     actions: {
-      snippet: "Check the page shown for this query in Search Console and improve its title and meta description for the search intent.",
-      near_top: "Find the relevant page and improve its useful content and internal links.",
-      content: "Check whether the query is relevant to your products; improve an existing page or create useful content if relevant.",
+      snippet:
+        "Check the page shown for this query in Search Console and improve its title and meta description for the search intent.",
+      near_top:
+        "Find the relevant page and improve its useful content and internal links.",
+      content:
+        "Check whether the query is relevant to your products; improve an existing page or create useful content if relevant.",
     },
     errors: {
       size: "The file is empty or exceeds the size limit.",
-      format: "The report contains invalid or inconsistent values. Export it again as CSV.",
-      headers: "Select the Queries file, not Pages, Chart data or a ZIP archive.",
+      format:
+        "The report contains invalid or inconsistent values. Export it again as CSV.",
+      headers:
+        "Select the Queries file, not Pages, Chart data or a ZIP archive.",
       rows: "The report must contain 1–1,000 queries.",
-      duplicate: "The report has duplicate queries. Export the original Queries table rather than combining files.",
+      duplicate:
+        "The report has duplicate queries. Export the original Queries table rather than combining files.",
     },
   },
 } as const
@@ -176,7 +198,15 @@ export function SearchOpportunityPanel({ store }: { store: StoreSummary }) {
 
   function exportPlan() {
     downloadCsv("rooz-seo-search-opportunities.csv", [
-      [c.query, c.clicks, c.impressions, c.ctr, c.position, c.opportunity, c.action],
+      [
+        c.query,
+        c.clicks,
+        c.impressions,
+        c.ctr,
+        c.position,
+        c.opportunity,
+        c.action,
+      ],
       ...filtered.map((item) => [
         item.query,
         item.clicks,
@@ -247,7 +277,10 @@ export function SearchOpportunityPanel({ store }: { store: StoreSummary }) {
           />
           {c.confirm}
         </label>
-        <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
+        <label
+          htmlFor={id}
+          className="flex items-center gap-2 text-sm font-medium"
+        >
           <Upload className="size-4 text-primary" aria-hidden="true" />
           {c.choose}
         </label>
@@ -264,16 +297,28 @@ export function SearchOpportunityPanel({ store }: { store: StoreSummary }) {
           }}
         />
         <p className="text-xs text-muted-foreground">{c.bounds}</p>
-        {loading && <p role="status" className="text-sm">{c.loading}</p>}
+        {loading && (
+          <p role="status" className="text-sm">
+            {c.loading}
+          </p>
+        )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">{c.errors[error]}</p>
+          <p role="alert" className="text-sm text-destructive">
+            {c.errors[error]}
+          </p>
         )}
       </div>
       {summary && queries && (
         <div className="space-y-4 border-t pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p role="status" className="text-sm font-medium text-primary">{c.ready}</p>
-            <button type="button" onClick={clear} className="text-sm text-muted-foreground underline">
+            <p role="status" className="text-sm font-medium text-primary">
+              {c.ready}
+            </p>
+            <button
+              type="button"
+              onClick={clear}
+              className="text-sm text-muted-foreground underline"
+            >
               {c.clear}
             </button>
           </div>
@@ -286,7 +331,9 @@ export function SearchOpportunityPanel({ store }: { store: StoreSummary }) {
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl bg-accent/50 p-3">
                 <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-1 break-all text-xl font-semibold tabular-nums">{value}</p>
+                <p className="mt-1 break-all text-xl font-semibold tabular-nums">
+                  {value}
+                </p>
               </div>
             ))}
           </div>
@@ -294,7 +341,12 @@ export function SearchOpportunityPanel({ store }: { store: StoreSummary }) {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h3 className="font-semibold">{c.results}</h3>
-              <label htmlFor={`${id}-filter`} className="mt-2 block text-xs text-muted-foreground">{c.filter}</label>
+              <label
+                htmlFor={`${id}-filter`}
+                className="mt-2 block text-xs text-muted-foreground"
+              >
+                {c.filter}
+              </label>
               <select
                 id={`${id}-filter`}
                 className="mt-1 rounded-lg border bg-background px-3 py-2 text-sm"
@@ -311,26 +363,38 @@ export function SearchOpportunityPanel({ store }: { store: StoreSummary }) {
               </select>
             </div>
             {filtered.length > 0 && (
-              <button type="button" onClick={exportPlan} className="flex items-center gap-2 rounded-xl border bg-accent px-3 py-2 text-sm font-medium">
+              <button
+                type="button"
+                onClick={exportPlan}
+                className="flex items-center gap-2 rounded-xl border bg-accent px-3 py-2 text-sm font-medium"
+              >
                 <ArrowDownToLine className="size-4" aria-hidden="true" />
                 {c.download}
               </button>
             )}
           </div>
           <details className="rounded-xl border p-3 text-xs text-muted-foreground">
-            <summary className="cursor-pointer font-medium text-primary">{c.methodology}</summary>
+            <summary className="cursor-pointer font-medium text-primary">
+              {c.methodology}
+            </summary>
             <p className="mt-2">{c.rules}</p>
           </details>
           {filtered.length === 0 ? (
-            <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">{c.noResults}</p>
+            <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+              {c.noResults}
+            </p>
           ) : (
             <>
               <ul className="divide-y rounded-xl border">
                 {filtered.slice(0, limit).map((item) => (
                   <li key={item.query} className="space-y-2 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p dir="auto" className="min-w-0 break-all font-semibold">{item.query}</p>
-                      <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{c.kinds[item.kind]}</span>
+                      <p dir="auto" className="min-w-0 break-all font-semibold">
+                        {item.query}
+                      </p>
+                      <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                        {c.kinds[item.kind]}
+                      </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {[
@@ -340,19 +404,34 @@ export function SearchOpportunityPanel({ store }: { store: StoreSummary }) {
                         [c.position, position.format(item.position)],
                       ].map(([label, value]) => (
                         <div key={label}>
-                          <p className="text-xs text-muted-foreground">{label}</p>
-                          <p className="text-sm font-medium tabular-nums">{value}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {label}
+                          </p>
+                          <p className="text-sm font-medium tabular-nums">
+                            {value}
+                          </p>
                         </div>
                       ))}
                     </div>
-                    <p className="rounded-lg bg-muted/60 p-3 text-sm">{c.actions[item.kind]}</p>
+                    <p className="rounded-lg bg-muted/60 p-3 text-sm">
+                      {c.actions[item.kind]}
+                    </p>
                   </li>
                 ))}
               </ul>
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                <span>{c.show} {number.format(Math.min(limit, filtered.length))} {c.from} {number.format(filtered.length)}</span>
+                <span>
+                  {c.show} {number.format(Math.min(limit, filtered.length))}{" "}
+                  {c.from} {number.format(filtered.length)}
+                </span>
                 {limit < filtered.length && (
-                  <button type="button" className="rounded-lg border px-3 py-2 text-primary" onClick={() => setLimit((value) => value + 10)}>{c.more}</button>
+                  <button
+                    type="button"
+                    className="rounded-lg border px-3 py-2 text-primary"
+                    onClick={() => setLimit((value) => value + 10)}
+                  >
+                    {c.more}
+                  </button>
                 )}
               </div>
             </>

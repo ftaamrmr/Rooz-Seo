@@ -131,7 +131,13 @@ function parseRows(source: string, delimiter: string): string[][] {
 
 function metricColumns(header: string[]): Record<Metric, number> | null {
   const normalized = header.map(normalizedHeader)
-  const metrics: Metric[] = ["query", "clicks", "impressions", "ctr", "position"]
+  const metrics: Metric[] = [
+    "query",
+    "clicks",
+    "impressions",
+    "ctr",
+    "position",
+  ]
   const columns = {} as Record<Metric, number>
   for (const metric of metrics) {
     const matching = normalized
