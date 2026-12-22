@@ -98,7 +98,7 @@ def verify_lifecycle_event(
         payload = _object(
             json.loads(raw_body.decode("utf-8"), object_pairs_hook=_unique_object)
         )
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         raise SallaEventError("Invalid event JSON") from None
 
     merchant_id = _positive_integer(payload.get("merchant"))
